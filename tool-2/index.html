@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vehicle Report Builder</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Arial, sans-serif; background: #f2f4f7; color: #1d2430; }
+header { background: #1d2430; color: #fff; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; }
+header h1 { font-size: 18px; margin: 0; }
+header a { color: #fff; background: #3b4657; padding: 7px 12px; border-radius: 6px; text-decoration: none; font-size: 14px; }
+main { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 20px; max-width: 1300px; margin: 0 auto; }
+.card { background: #fff; border-radius: 10px; padding: 18px; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+.top { display: flex; gap: 12px; margin-bottom: 16px; }
+.top label { flex: 1; font-weight: bold; font-size: 13px; }
+input { width: 100%; font-size: 18px; padding: 8px 10px; border: 2px solid #c9d0db; border-radius: 6px; margin-top: 4px; }
+input:focus { border-color: #2f6fed; outline: none; }
+#reg { text-transform: uppercase; font-weight: bold; letter-spacing: 1px; }
+.crumb { font-size: 14px; color: #5b6575; margin: 6px 0 10px; min-height: 20px; }
+.crumb b { color: #1d2430; }
+#pad { outline: none; border: 2px dashed #c9d0db; border-radius: 10px; padding: 10px; }
+#pad:focus { border-color: #2f6fed; border-style: solid; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.btn { display: flex; gap: 10px; align-items: center; background: #f6f8fb; border: 1px solid #d8dee8; border-radius: 8px; padding: 10px; cursor: pointer; font-size: 15px; text-align: left; }
+.btn:hover { background: #e9effb; }
+.btn .n { background: #2f6fed; color: #fff; font-weight: bold; min-width: 28px; height: 28px; border-radius: 6px; display: flex; align-items: center; justify-content: center; }
+.btn.back .n { background: #8a94a6; }
+.entry { display: none; margin-top: 12px; gap: 8px; }
+.entry.show { display: flex; }
+.entry .text { flex: 3; }
+.entry .price { flex: 1; }
+.hint { font-size: 12px; color: #6b7587; margin-top: 8px; }
+.hint kbd { background: #eef1f5; border: 1px solid #c9d0db; border-radius: 3px; padding: 0 4px; }
+#preview { white-space: pre-wrap; font-size: 16px; line-height: 1.5; border: 1px solid #d8dee8; border-radius: 8px; padding: 14px; min-height: 360px; background: #fffef9; }
+.lines { list-style: none; padding: 0; margin: 12px 0 0; }
+.lines li { display: flex; justify-content: space-between; align-items: center; padding: 5px 8px; border-bottom: 1px solid #eef1f5; font-size: 14px; }
+.lines button { border: none; background: #fbe3e3; color: #a31d1d; border-radius: 5px; padding: 3px 8px; cursor: pointer; }
+.actions { display: flex; gap: 10px; margin-top: 14px; }
+.actions button { flex: 1; font-size: 17px; padding: 12px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; }
+#copy { background: #1f9d55; color: #fff; }
+#clear { background: #e6e9ee; color: #1d2430; flex: 0 0 120px; }
+.sig { margin-top: 14px; font-size: 13px; }
+.sig textarea { width: 100%; font-family: inherit; font-size: 14px; padding: 6px; border: 1px solid #c9d0db; border-radius: 6px; margin-top: 4px; }
+h2 { font-size: 16px; margin: 0 0 10px; }
+@media (max-width: 850px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Vehicle Report Builder</h1>
+  <a href="../tool-1/job-sheet.pdf" target="_blank">Print job sheet (PDF)</a>
+</header>
+
+<main>
+  <section class="card">
+    <div class="top">
+      <label>REG <input id="reg" placeholder="YP18 ZRC" autocomplete="off"></label>
+      <label>MILEAGE <input id="mileage" placeholder="45000" inputmode="numeric" autocomplete="off"></label>
+    </div>
+
+    <h2>Pick items</h2>
+    <div class="crumb" id="crumb"></div>
+    <div id="pad" tabindex="0">
+      <div class="grid" id="grid"></div>
+    </div>
+
+    <div class="entry" id="entry">
+      <input class="text" id="itemText">
+      <input class="price" id="itemPrice" placeholder="£ price">
+    </div>
+
+    <div class="hint">
+      Type a <kbd>number</kbd> to pick. Add a price, then <kbd>Enter</kbd> to add the line.
+      <kbd>Esc</kbd> goes back. <kbd>Backspace</kbd> on the pad removes the last line.
+    </div>
+
+    <ul class="lines" id="lines"></ul>
+  </section>
+
+  <section class="card">
+    <h2>Email preview</h2>
+    <div id="preview"></div>
+    <div class="actions">
+      <button id="copy">Copy for email</button>
+      <button id="clear">Start again</button>
+    </div>
+    <div class="sig">Sign off (saved on this computer)
+      <textarea id="signature" rows="5"></textarea>
+    </div>
+  </section>
+</main>
+
+<script>
+// Each category: name + items. "ask" sets what the second box asks for.
+const CATEGORIES = [
+  { name: "Prep & plates", items: [
+    { t: "Mechanical prep" }, { t: "Plates" }, { t: "Valet" }, { t: "Windscreen chip" }, { t: "Bodywork damage" } ]},
+  { name: "Brakes", items: [
+    { t: "Front pads" }, { t: "Rear pads" }, { t: "Front discs and pads" }, { t: "Rear discs and pads" },
+    { t: "Front discs corroded" }, { t: "Rear discs corroded" }, { t: "Brake fluid due" }, { t: "Handbrake adjust" } ]},
+  { name: "Tyres & wheels", items: [
+    { t: "NSF tyre" }, { t: "OSF tyre" }, { t: "NSR tyre" }, { t: "OSR tyre" },
+    { t: "NSF wheel slightly buckled" }, { t: "OSF wheel slightly buckled" }, { t: "Wheel alignment" }, { t: "Alloy refurb" } ]},
+  { name: "Suspension & steering", items: [
+    { t: "Front anti roll bar links" }, { t: "Rear anti roll bar links" }, { t: "Front shock absorbers" },
+    { t: "Rear shock absorbers" }, { t: "Track rod ends" }, { t: "Lower arm bushes" }, { t: "Front springs" } ]},
+  { name: "Engine & service", items: [
+    { t: "Service due" }, { t: "Oil and filter" }, { t: "Air filter" }, { t: "Pollen filter" },
+    { t: "Spark plugs" }, { t: "Cambelt due" }, { t: "Oil leak" }, { t: "Engine light on" } ]},
+  { name: "Clutch & gearbox", items: [
+    { t: "Clutch very high but operates ok" }, { t: "Clutch slipping" }, { t: "Clutch replacement" }, { t: "Gearbox noise" } ]},
+  { name: "Air con & electrics", items: [
+    { t: "Air con poor" }, { t: "Air con regas" }, { t: "Battery weak" }, { t: "Bulb out" },
+    { t: "Wiper blades" }, { t: "Key battery" } ]},
+  { name: "Service & MOT dates", items: [
+    { t: "Last serviced", ask: "date" }, { t: "Mot not due till", ask: "date" }, { t: "No service history" } ]},
+  { name: "Type my own", custom: true },
+];
+
+const $ = id => document.getElementById(id);
+const state = { cat: null, item: null, lines: [] };
+
+// Load saved data
+const SIG_DEFAULT = "Kind regards,\n\nMark Appleton\nAftersales leader\nEvans Halshaw MG York";
+$("signature").value = localStorage.getItem("vrb_sig") || SIG_DEFAULT;
+try { Object.assign(state, JSON.parse(localStorage.getItem("vrb_draft")) || {}); state.cat = null; state.item = null; } catch (e) {}
+if (state.reg) $("reg").value = state.reg;
+if (state.mileage) $("mileage").value = state.mileage;
+
+function money(p) {
+  p = p.trim().replace(/^£/, "");
+  if (!p) return "";
+  return "£" + p;
+}
+
+function drawPad() {
+  const grid = $("grid");
+  grid.innerHTML = "";
+  let list, crumb;
+  if (state.cat === null) {
+    list = CATEGORIES.map(c => c.name);
+    crumb = "Pick a <b>category</b>";
+  } else {
+    list = CATEGORIES[state.cat].items.map(i => i.t);
+    crumb = "<b>" + CATEGORIES[state.cat].name + "</b> &rsaquo; pick an item";
+  }
+  $("crumb").innerHTML = crumb;
+  list.forEach((name, i) => {
+    const b = document.createElement("div");
+    b.className = "btn";
+    b.innerHTML = `<span class="n">${i + 1}</span>${name}`;
+    b.onclick = () => choose(i);
+    grid.appendChild(b);
+  });
+  if (state.cat !== null) {
+    const b = document.createElement("div");
+    b.className = "btn back";
+    b.innerHTML = `<span class="n">0</span>Back`;
+    b.onclick = back;
+    grid.appendChild(b);
+  }
+}
+
+function choose(i) {
+  if (state.cat === null) {
+    if (!CATEGORIES[i]) return;
+    if (CATEGORIES[i].custom) { openEntry("", "price"); return; }
+    state.cat = i; drawPad(); $("pad").focus();
+  } else {
+    const it = CATEGORIES[state.cat].items[i];
+    if (!it) return;
+    openEntry(it.t, it.ask || "price");
+  }
+}
+
+function openEntry(text, ask) {
+  $("entry").classList.add("show");
+  $("itemText").value = text;
+  $("itemPrice").value = "";
+  $("itemPrice").placeholder = ask === "date" ? "date e.g. 25.08.2026" : "£ price (optional)";
+  $("itemPrice").dataset.ask = ask;
+  (text ? $("itemPrice") : $("itemText")).focus();
+}
+
+function back() {
+  $("entry").classList.remove("show");
+  state.cat = null; drawPad(); $("pad").focus();
+}
+
+function addLine() {
+  const text = $("itemText").value.trim();
+  if (!text) return;
+  const extra = $("itemPrice").value.trim();
+  const tail = $("itemPrice").dataset.ask === "date" ? extra : money(extra);
+  state.lines.push(tail ? text + " " + tail : text);
+  $("entry").classList.remove("show");
+  state.cat = null;
+  update(); drawPad(); $("pad").focus();
+}
+
+function update() {
+  state.reg = $("reg").value.toUpperCase().trim();
+  state.mileage = $("mileage").value.trim();
+  const reg = state.reg || "______";
+  let msg = "Hi\n\nVehicle " + reg;
+  if (state.mileage) msg += " (" + Number(state.mileage.replace(/,/g, "")).toLocaleString("en-GB") + " miles)";
+  msg += " requires the following\n\n";
+  state.lines.forEach((l, i) => msg += (i + 1) + ". " + l + "\n");
+  msg += "\n" + $("signature").value;
+  $("preview").textContent = msg;
+
+  const ul = $("lines");
+  ul.innerHTML = "";
+  state.lines.forEach((l, i) => {
+    const li = document.createElement("li");
+    li.textContent = (i + 1) + ". " + l;
+    const x = document.createElement("button");
+    x.textContent = "Remove";
+    x.onclick = () => { state.lines.splice(i, 1); update(); };
+    li.appendChild(x);
+    ul.appendChild(li);
+  });
+  localStorage.setItem("vrb_draft", JSON.stringify({ reg: state.reg, mileage: state.mileage, lines: state.lines }));
+  return msg;
+}
+
+// Keys on the pad
+$("pad").addEventListener("keydown", e => {
+  if (/^[1-9]$/.test(e.key)) { choose(Number(e.key) - 1); e.preventDefault(); }
+  else if (e.key === "0" || e.key === "Escape") { back(); e.preventDefault(); }
+  else if (e.key === "Backspace") { state.lines.pop(); update(); e.preventDefault(); }
+});
+// Keys in the entry boxes
+["itemText", "itemPrice"].forEach(id => $(id).addEventListener("keydown", e => {
+  if (e.key === "Enter") { addLine(); e.preventDefault(); }
+  if (e.key === "Escape") { back(); e.preventDefault(); }
+}));
+// Enter in reg/mileage jumps forward
+$("reg").addEventListener("keydown", e => { if (e.key === "Enter") $("mileage").focus(); });
+$("mileage").addEventListener("keydown", e => { if (e.key === "Enter") $("pad").focus(); });
+["reg", "mileage"].forEach(id => $(id).addEventListener("input", update));
+$("signature").addEventListener("input", () => { localStorage.setItem("vrb_sig", $("signature").value); update(); });
+
+$("copy").onclick = async () => {
+  const text = update();
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) {
+    const ta = document.createElement("textarea");
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    document.execCommand("copy"); ta.remove();
+  }
+  $("copy").textContent = "Copied ✓";
+  setTimeout(() => $("copy").textContent = "Copy for email", 1500);
+};
+$("clear").onclick = () => {
+  if (!confirm("Clear this report?")) return;
+  state.lines = []; $("reg").value = ""; $("mileage").value = "";
+  update(); back(); $("reg").focus();
+};
+
+drawPad(); update(); $("reg").focus();
+</script>
+</body>
+</html>
