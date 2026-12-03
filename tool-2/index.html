@@ -123,8 +123,12 @@ const state = { cat: null, item: null, lines: [] };
 
 // Load saved data
 const SIG_DEFAULT = "Kind regards,\n\nMark Appleton\nAftersales leader\nEvans Halshaw MG York";
-$("signature").value = localStorage.getItem("vrb_sig") || SIG_DEFAULT;
-try { Object.assign(state, JSON.parse(localStorage.getItem("vrb_draft")) || {}); state.cat = null; state.item = null; } catch (e) {}
+const store = {
+  get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} },
+};
+$("signature").value = store.get("vrb_sig") || SIG_DEFAULT;
+try { Object.assign(state, JSON.parse(store.get("vrb_draft")) || {}); state.cat = null; state.item = null; } catch (e) {}
 if (state.reg) $("reg").value = state.reg;
 if (state.mileage) $("mileage").value = state.mileage;
 
@@ -221,7 +225,7 @@ function update() {
     li.appendChild(x);
     ul.appendChild(li);
   });
-  localStorage.setItem("vrb_draft", JSON.stringify({ reg: state.reg, mileage: state.mileage, lines: state.lines }));
+  store.set("vrb_draft", JSON.stringify({ reg: state.reg, mileage: state.mileage, lines: state.lines }));
   return msg;
 }
 
@@ -240,7 +244,7 @@ $("pad").addEventListener("keydown", e => {
 $("reg").addEventListener("keydown", e => { if (e.key === "Enter") $("mileage").focus(); });
 $("mileage").addEventListener("keydown", e => { if (e.key === "Enter") $("pad").focus(); });
 ["reg", "mileage"].forEach(id => $(id).addEventListener("input", update));
-$("signature").addEventListener("input", () => { localStorage.setItem("vrb_sig", $("signature").value); update(); });
+$("signature").addEventListener("input", () => { store.set("vrb_sig", $("signature").value); update(); });
 
 $("copy").onclick = async () => {
   const text = update();
@@ -254,7 +258,13 @@ $("copy").onclick = async () => {
   setTimeout(() => $("copy").textContent = "Copy for email", 1500);
 };
 $("clear").onclick = () => {
-  if (!confirm("Clear this report?")) return;
+  // Click twice to clear (pop-up confirms are blocked in some viewers)
+  if ($("clear").dataset.sure !== "1") {
+    $("clear").dataset.sure = "1"; $("clear").textContent = "Sure? Click again";
+    setTimeout(() => { $("clear").dataset.sure = ""; $("clear").textContent = "Start again"; }, 3000);
+    return;
+  }
+  $("clear").dataset.sure = ""; $("clear").textContent = "Start again";
   state.lines = []; $("reg").value = ""; $("mileage").value = "";
   update(); back(); $("reg").focus();
 };
