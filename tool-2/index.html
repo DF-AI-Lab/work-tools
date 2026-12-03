@@ -127,6 +127,9 @@ body.open #shade { display: block; }
       <button id="copy">Copy for email</button>
       <button id="clear">Start again</button>
     </div>
+    <div class="sig">Sign off
+      <textarea id="signature2" rows="5"></textarea>
+    </div>
   </section>
 </main>
 
@@ -196,7 +199,7 @@ const store = {
   get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
   set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} },
 };
-$("signature").value = store.get("vrb_sig") || SIG_DEFAULT;
+$("signature").value = $("signature2").value = store.get("vrb_sig") || SIG_DEFAULT;
 try { Object.assign(state, JSON.parse(store.get("vrb_draft")) || {}); state.cat = null; state.item = null; } catch (e) {}
 if (state.reg) $("reg").value = state.reg;
 if (state.mileage) $("mileage").value = state.mileage;
@@ -356,7 +359,12 @@ $("pad").addEventListener("keydown", e => {
 $("reg").addEventListener("keydown", e => { if (e.key === "Enter") $("mileage").focus(); });
 $("mileage").addEventListener("keydown", e => { if (e.key === "Enter") $("pad").focus(); });
 ["reg", "mileage"].forEach(id => $(id).addEventListener("input", update));
-$("signature").addEventListener("input", () => { store.set("vrb_sig", $("signature").value); update(); });
+// Two sign-off boxes (under the email and in settings) kept the same
+["signature", "signature2"].forEach(id => $(id).addEventListener("input", () => {
+  const v = $(id).value;
+  $("signature").value = v; $("signature2").value = v;
+  store.set("vrb_sig", v); update();
+}));
 
 function savedText() {
   return Object.keys(mine).filter(k => mine[k].length)
