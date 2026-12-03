@@ -75,6 +75,8 @@ body.open #shade { display: block; }
 .hist summary b { letter-spacing: .5px; }
 .hist pre { white-space: pre-wrap; font-family: inherit; font-size: 13px; margin: 0; padding: 0 10px 10px; color: #3b4657; }
 .hist button { border: none; background: #1f9d55; color: #fff; border-radius: 5px; padding: 4px 10px; cursor: pointer; font-weight: bold; }
+.share img { display: block; margin: 6px auto; border: 1px solid #e3e7ee; border-radius: 8px; image-rendering: pixelated; }
+.share-link { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: bold; font-size: 15px; }
 .tag { font-size: 11px; background: #fff3d6; color: #8a6100; border-radius: 4px; padding: 1px 6px; margin-left: 6px; }
 @media (prefers-reduced-motion: reduce) { #drawer { transition: none; } }
 @media (max-width: 850px) { main { grid-template-columns: 1fr; } }
@@ -137,6 +139,14 @@ body.open #shade { display: block; }
 <aside id="drawer" aria-label="Settings and history">
   <div class="d-head"><h2>Settings &amp; history</h2><button id="closeBtn" aria-label="Close">&times;</button></div>
   <p class="note">Everything here is saved on this computer only.</p>
+
+  <div class="saved share">
+    <h2>Share this app</h2>
+    <p class="note">Scan with a phone or iPad camera, then share it from there.</p>
+    <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQgAAAEIAQAAAACLjVdSAAABkUlEQVR4nO2ZS47DMAxDH4ve/8qchWgnmE1Xowjj9pM2AReMYImkI/Ph9foE+CL+MeINqn9WPhiuq2OYttVj3b8By6hOVlWmMO2rB1kTqYK1a+E2HgMRAiRRS+Q5HmMQNsYiHfQYjycRb9i3L8uWpRom7uQxBfFmSwmWlaGq6+oUpm31+O3IUpReHlMQ2NhR1+gLqxo29hSmbYiSE+cdnS3FVSePEYjtT2t2CMAZqBzox7DrWF1i1zG/nNkvWKisRyUYVGYEj2LagNhm1FTPKCeH5jlVHfbgIJkueUan1eMVFYnkRmEEQvaR+pLmsEi3rHHCgfPjBULbklXjyLaySiYx7UHEegmMvIKcFeM+iGkDQst3LZe6embvEE1h2ujHYsK2K1th7sD8oivdXtuE1JCt7xSmrX6de+y/hPe89fECfOUVY+/dsdKcSUz/HnHbX9+TtALuirxTmDbWo16+PY8qqT3Qr7/vJ2uUbhHu4zEFcd9fJ6ND8aycmV9WtF+rItKiPIiZwrTdfzzK44uYifgBkv/UxlJjwyAAAAAASUVORK5CYII=" alt="QR code for the Vehicle Report Builder" width="200" height="200">
+    <div class="share-link"><span id="appLink">df-ai-lab.github.io/work-tools</span>
+      <button class="grey" id="copyLink">Copy link</button></div>
+  </div>
 
   <div class="saved">
     <h2>Last 10 emails</h2>
@@ -460,6 +470,7 @@ async function copyText(text, btn, label) {
   btn.textContent = "Copied ✓";
   setTimeout(() => btn.textContent = label, 1500);
 }
+$("copyLink").onclick = () => copyText("https://df-ai-lab.github.io/work-tools/", $("copyLink"), "Copy link");
 $("copySaved").onclick = () => copyText(savedText() || "No saved items", $("copySaved"), "Copy saved list");
 
 $("copy").onclick = () => { update(); const t = $("preview").value; remember(t); copyText(t, $("copy"), "Copy for email"); };
