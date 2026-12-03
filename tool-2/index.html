@@ -56,15 +56,37 @@ input:focus { border-color: #2f6fed; outline: none; }
 .saved h3 { font-size: 13px; margin: 10px 0 4px; color: #5b6575; }
 .saved .lines li { font-size: 14px; }
 .empty { font-size: 14px; color: #6b7587; }
-#copySaved { margin-top: 10px; padding: 9px 14px; border: none; border-radius: 8px; background: #e6e9ee; font-weight: bold; cursor: pointer; }
+.grey, #copySaved { margin-top: 10px; padding: 9px 14px; border: none; border-radius: 8px; background: #e6e9ee; font-weight: bold; cursor: pointer; }
 h2 { font-size: 16px; margin: 0 0 10px; }
+.hdr-r { display: flex; gap: 8px; align-items: center; }
+#menuBtn { background: #3b4657; color: #fff; border: none; border-radius: 6px; width: 38px; height: 34px; font-size: 22px; line-height: 1; cursor: pointer; }
+#menuBtn:hover { background: #4d5a70; }
+#shade { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.35); }
+#drawer { position: fixed; top: 0; right: 0; height: 100%; width: min(460px, 100%); background: #fff; padding: 18px; overflow-y: auto;
+  transform: translateX(100%); transition: transform .2s; box-shadow: -4px 0 16px rgba(0,0,0,.15); }
+body.open #drawer { transform: none; }
+body.open #shade { display: block; }
+.d-head { display: flex; justify-content: space-between; align-items: center; }
+.d-head h2 { font-size: 19px; margin: 0; }
+#closeBtn { border: none; background: #eef1f5; border-radius: 6px; width: 36px; height: 36px; font-size: 22px; cursor: pointer; }
+.note { font-size: 13px; color: #6b7587; margin: 4px 0 8px; }
+.hist { border: 1px solid #e3e7ee; border-radius: 8px; margin-bottom: 8px; }
+.hist summary { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; cursor: pointer; font-size: 14px; }
+.hist summary b { letter-spacing: .5px; }
+.hist pre { white-space: pre-wrap; font-family: inherit; font-size: 13px; margin: 0; padding: 0 10px 10px; color: #3b4657; }
+.hist button { border: none; background: #1f9d55; color: #fff; border-radius: 5px; padding: 4px 10px; cursor: pointer; font-weight: bold; }
+.tag { font-size: 11px; background: #fff3d6; color: #8a6100; border-radius: 4px; padding: 1px 6px; margin-left: 6px; }
+@media (prefers-reduced-motion: reduce) { #drawer { transition: none; } }
 @media (max-width: 850px) { main { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
 <header>
   <h1>Vehicle Report Builder</h1>
-  <a href="../tool-1/job-sheet.pdf" target="_blank">Print job sheet (PDF)</a>
+  <div class="hdr-r">
+    <a href="../tool-1/job-sheet.pdf" target="_blank">Print job sheet (PDF)</a>
+    <button id="menuBtn" title="Settings and history" aria-label="Settings and history">&#8942;</button>
+  </div>
 </header>
 
 <main>
@@ -105,16 +127,38 @@ h2 { font-size: 16px; margin: 0 0 10px; }
       <button id="copy">Copy for email</button>
       <button id="clear">Start again</button>
     </div>
-    <div class="sig">Sign off (saved on this computer)
-      <textarea id="signature" rows="5"></textarea>
-    </div>
-    <div class="saved">
-      <h2>My saved items <small>(this computer only)</small></h2>
-      <div id="savedList"></div>
-      <button id="copySaved">Copy saved list</button>
-    </div>
   </section>
 </main>
+
+<div id="shade"></div>
+<aside id="drawer" aria-label="Settings and history">
+  <div class="d-head"><h2>Settings &amp; history</h2><button id="closeBtn" aria-label="Close">&times;</button></div>
+  <p class="note">Everything here is saved on this computer only.</p>
+
+  <div class="saved">
+    <h2>Last 10 emails</h2>
+    <div id="historyList"></div>
+  </div>
+
+  <div class="saved">
+    <h2>Saved to the lists</h2>
+    <div id="savedList"></div>
+    <button class="grey" id="copySaved">Copy saved list</button>
+  </div>
+
+  <div class="saved">
+    <h2>Everything typed by hand</h2>
+    <p class="note">Every "Type my own" line, ticked or not. Copy this and send it over to be built in.</p>
+    <div id="typedList"></div>
+    <button class="grey" id="copyTyped">Copy typed list</button>
+    <button class="grey" id="clearTyped">Clear</button>
+  </div>
+
+  <div class="saved sig">
+    <h2>Sign off</h2>
+    <textarea id="signature" rows="5"></textarea>
+  </div>
+</aside>
 
 <script>
 // Each category: name + items. "ask" sets what the second box asks for.
@@ -160,6 +204,9 @@ if (state.mileage) $("mileage").value = state.mileage;
 // Items he saved himself: { "Brakes": ["Front pads worn"], ... }
 let mine = {};
 try { mine = JSON.parse(store.get("vrb_mine")) || {}; } catch (e) {}
+let typed = {}, history = [];
+try { typed = JSON.parse(store.get("vrb_typed")) || {}; } catch (e) {}
+try { history = JSON.parse(store.get("vrb_history")) || []; } catch (e) {}
 function saveMine() { store.set("vrb_mine", JSON.stringify(mine)); drawSaved(); }
 
 // Keys for items: 1-8, then letters. 9 is always "type my own", 0 is back.
@@ -216,6 +263,7 @@ function choose(i) {
 
 function typeOwn() {
   openEntry("", "price");
+  $("entry").dataset.own = "1";
   if (state.cat !== null) {
     $("saveIt").checked = false;
     $("saveLabel").textContent = "Save to " + CATEGORIES[state.cat].name + " list";
@@ -225,6 +273,7 @@ function typeOwn() {
 
 function openEntry(text, ask) {
   $("saveWrap").classList.remove("show");
+  $("entry").dataset.own = "";
   $("entry").classList.add("show");
   $("itemText").value = text;
   $("itemPrice").value = "";
@@ -245,11 +294,17 @@ function addLine() {
   const extra = $("itemPrice").value.trim();
   const tail = $("itemPrice").dataset.ask === "date" ? extra : money(extra);
   state.lines.push(tail ? text + " " + tail : text);
+  if ($("entry").dataset.own === "1") {
+    const name = state.cat === null ? "No category" : CATEGORIES[state.cat].name;
+    typed[name] = typed[name] || [];
+    if (!typed[name].includes(text)) typed[name].push(text);
+    store.set("vrb_typed", JSON.stringify(typed)); drawTyped();
+  }
   if ($("saveWrap").classList.contains("show") && $("saveIt").checked) {
     const name = CATEGORIES[state.cat].name;
     mine[name] = mine[name] || [];
     if (!mine[name].includes(text)) mine[name].push(text);
-    saveMine();
+    saveMine(); drawTyped();
   }
   $("entry").classList.remove("show");
   $("saveWrap").classList.remove("show");
@@ -318,12 +373,75 @@ function drawSaved() {
     mine[k].forEach((t, i) => {
       const li = document.createElement("li"); li.textContent = t;
       const x = document.createElement("button"); x.textContent = "Remove";
-      x.onclick = () => { mine[k].splice(i, 1); saveMine(); drawPad(); };
+      x.onclick = () => { mine[k].splice(i, 1); saveMine(); drawPad(); drawTyped(); };
       li.appendChild(x); ul.appendChild(li);
     });
     box.appendChild(ul);
   });
 }
+function listText(obj) {
+  return Object.keys(obj).filter(k => obj[k].length)
+    .map(k => k + ":\n" + obj[k].map(t => "- " + t).join("\n")).join("\n\n");
+}
+function drawTyped() {
+  const box = $("typedList");
+  box.innerHTML = "";
+  const cats = Object.keys(typed).filter(k => typed[k].length);
+  if (!cats.length) { box.innerHTML = '<p class="empty">Nothing typed by hand yet.</p>'; return; }
+  cats.forEach(k => {
+    const h = document.createElement("h3"); h.textContent = k; box.appendChild(h);
+    const ul = document.createElement("ul"); ul.className = "lines";
+    typed[k].forEach(t => {
+      const li = document.createElement("li"); li.textContent = t;
+      if ((mine[k] || []).includes(t)) { const g = document.createElement("span"); g.className = "tag"; g.textContent = "on list"; li.appendChild(g); }
+      ul.appendChild(li);
+    });
+    box.appendChild(ul);
+  });
+}
+function drawHistory() {
+  const box = $("historyList");
+  box.innerHTML = "";
+  if (!history.length) { box.innerHTML = '<p class="empty">Emails show here after you press "Copy for email".</p>'; return; }
+  history.forEach(h => {
+    const d = document.createElement("details"); d.className = "hist";
+    const sm = document.createElement("summary");
+    const left = document.createElement("span");
+    const b = document.createElement("b"); b.textContent = h.reg || "No reg";
+    left.append(b, " · " + h.when);
+    const c = document.createElement("button"); c.textContent = "Copy";
+    c.onclick = e => { e.preventDefault(); copyText(h.text, c, "Copy"); };
+    sm.append(left, c);
+    const pre = document.createElement("pre"); pre.textContent = h.text;
+    d.append(sm, pre); box.appendChild(d);
+  });
+}
+function remember(text) {
+  if (history[0] && history[0].text === text) return;
+  const now = new Date();
+  const when = now.toLocaleDateString("en-GB") + " " + now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  history.unshift({ reg: state.reg, when, text });
+  history = history.slice(0, 10);
+  store.set("vrb_history", JSON.stringify(history)); drawHistory();
+}
+$("copyTyped").onclick = () => copyText(listText(typed) || "Nothing typed yet", $("copyTyped"), "Copy typed list");
+$("clearTyped").onclick = () => {
+  if ($("clearTyped").dataset.sure !== "1") {
+    $("clearTyped").dataset.sure = "1"; $("clearTyped").textContent = "Sure?";
+    setTimeout(() => { $("clearTyped").dataset.sure = ""; $("clearTyped").textContent = "Clear"; }, 3000);
+    return;
+  }
+  typed = {}; store.set("vrb_typed", "{}"); drawTyped();
+  $("clearTyped").dataset.sure = ""; $("clearTyped").textContent = "Clear";
+};
+// Settings drawer
+const openDrawer = () => { document.body.classList.add("open"); $("closeBtn").focus(); };
+const closeDrawer = () => { document.body.classList.remove("open"); $("menuBtn").focus(); };
+$("menuBtn").onclick = openDrawer;
+$("closeBtn").onclick = closeDrawer;
+$("shade").onclick = closeDrawer;
+document.addEventListener("keydown", e => { if (e.key === "Escape" && document.body.classList.contains("open")) closeDrawer(); });
+
 async function copyText(text, btn, label) {
   try { await navigator.clipboard.writeText(text); }
   catch (e) {
@@ -336,7 +454,7 @@ async function copyText(text, btn, label) {
 }
 $("copySaved").onclick = () => copyText(savedText() || "No saved items", $("copySaved"), "Copy saved list");
 
-$("copy").onclick = () => { update(); copyText($("preview").value, $("copy"), "Copy for email"); };
+$("copy").onclick = () => { update(); const t = $("preview").value; remember(t); copyText(t, $("copy"), "Copy for email"); };
 // Hand edits to the email
 $("preview").addEventListener("input", () => { state.edited = true; $("editedBar").classList.add("show"); });
 function rebuild() { state.edited = false; $("editedBar").classList.remove("show"); update(); }
@@ -354,7 +472,7 @@ $("clear").onclick = () => {
   update(); back(); $("reg").focus();
 };
 
-drawPad(); drawSaved(); update(); $("reg").focus();
+drawPad(); drawSaved(); drawTyped(); drawHistory(); update(); $("reg").focus();
 </script>
 </body>
 </html>
