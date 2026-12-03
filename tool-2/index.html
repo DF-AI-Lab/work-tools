@@ -32,7 +32,11 @@ input:focus { border-color: #2f6fed; outline: none; }
 .entry .price { flex: 1; }
 .hint { font-size: 12px; color: #6b7587; margin-top: 8px; }
 .hint kbd { background: #eef1f5; border: 1px solid #c9d0db; border-radius: 3px; padding: 0 4px; }
-#preview { white-space: pre-wrap; font-size: 16px; line-height: 1.5; border: 1px solid #d8dee8; border-radius: 8px; padding: 14px; min-height: 360px; background: #fffef9; }
+#preview { width: 100%; resize: vertical; font-family: inherit; color: inherit; font-size: 16px; line-height: 1.5; border: 1px solid #d8dee8; border-radius: 8px; padding: 14px; min-height: 360px; background: #fffef9; }
+#preview:focus { outline: none; border-color: #2f6fed; }
+.edited { display: none; margin-top: 8px; padding: 8px 10px; background: #fff3d6; border-radius: 6px; font-size: 14px; align-items: center; justify-content: space-between; gap: 10px; }
+.edited.show { display: flex; }
+.edited button { border: none; background: #1d2430; color: #fff; border-radius: 5px; padding: 6px 10px; cursor: pointer; font-weight: bold; }
 .lines { list-style: none; padding: 0; margin: 12px 0 0; }
 .lines li { display: flex; justify-content: space-between; align-items: center; padding: 5px 8px; border-bottom: 1px solid #eef1f5; font-size: 14px; }
 .lines button { border: none; background: #fbe3e3; color: #a31d1d; border-radius: 5px; padding: 3px 8px; cursor: pointer; }
@@ -91,8 +95,12 @@ h2 { font-size: 16px; margin: 0 0 10px; }
   </section>
 
   <section class="card">
-    <h2>Email preview</h2>
-    <div id="preview"></div>
+    <h2>Email preview <small style="font-weight:normal;color:#6b7587">(click in it to change anything)</small></h2>
+    <textarea id="preview" rows="16" spellcheck="true"></textarea>
+    <div class="edited" id="editedBar">
+      <span>Changed by hand. New items won't show until you rebuild.</span>
+      <button id="rebuild">Rebuild</button>
+    </div>
     <div class="actions">
       <button id="copy">Copy for email</button>
       <button id="clear">Start again</button>
@@ -258,7 +266,7 @@ function update() {
   msg += " requires the following\n\n";
   state.lines.forEach((l, i) => msg += (i + 1) + ". " + l + "\n");
   msg += "\n" + $("signature").value;
-  $("preview").textContent = msg;
+  if (!state.edited) $("preview").value = msg;
 
   const ul = $("lines");
   ul.innerHTML = "";
@@ -328,7 +336,11 @@ async function copyText(text, btn, label) {
 }
 $("copySaved").onclick = () => copyText(savedText() || "No saved items", $("copySaved"), "Copy saved list");
 
-$("copy").onclick = () => copyText(update(), $("copy"), "Copy for email");
+$("copy").onclick = () => { update(); copyText($("preview").value, $("copy"), "Copy for email"); };
+// Hand edits to the email
+$("preview").addEventListener("input", () => { state.edited = true; $("editedBar").classList.add("show"); });
+function rebuild() { state.edited = false; $("editedBar").classList.remove("show"); update(); }
+$("rebuild").onclick = rebuild;
 $("clear").onclick = () => {
   // Click twice to clear (pop-up confirms are blocked in some viewers)
   if ($("clear").dataset.sure !== "1") {
@@ -338,6 +350,7 @@ $("clear").onclick = () => {
   }
   $("clear").dataset.sure = ""; $("clear").textContent = "Start again";
   state.lines = []; $("reg").value = ""; $("mileage").value = "";
+  state.edited = false; $("editedBar").classList.remove("show");
   update(); back(); $("reg").focus();
 };
 
