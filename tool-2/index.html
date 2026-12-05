@@ -296,6 +296,11 @@ function openEntry(text, ask) {
 }
 
 function back() {
+  // With the price box open, first close it but stay in the category
+  if ($("entry").classList.contains("show") && state.cat !== null) {
+    $("entry").classList.remove("show"); $("saveWrap").classList.remove("show");
+    $("pad").focus(); return;
+  }
   $("entry").classList.remove("show");
   $("saveWrap").classList.remove("show");
   state.cat = null; drawPad(); $("pad").focus();
@@ -323,7 +328,7 @@ function addLine() {
   }
   $("entry").classList.remove("show");
   $("saveWrap").classList.remove("show");
-  state.cat = null;
+  // Stay in the same category so more items (e.g. 4 tyres) can be added
   update(); drawPad(); $("pad").focus();
 }
 
