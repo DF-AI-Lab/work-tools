@@ -164,6 +164,7 @@ select option { background: #fff; color: #1d2430; }
 .ptable .keybox input { text-transform: uppercase; font-weight: bold; text-align: center; }
 .ptable td.car select.p-loc { font-weight: normal; background: transparent; border-color: transparent; padding: 6px 4px; }
 .ptable td.car select.p-loc:hover, .ptable td.car select.p-loc:focus { background: #fff; border-color: #c9d0db; }
+select.st-avail { background: #0f7a43; color: #fff; border-color: #0f7a43; }
 select.st-parts { background: #7b3fe4; color: #fff; border-color: #7b3fe4; }
 .ptable tr.st-parts { box-shadow: inset 6px 0 0 #7b3fe4; }
 .ph { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 32px; border: 2px solid #c9d0db; border-radius: 6px; cursor: pointer; font-size: 20px; color: transparent; background: #fff; }
@@ -179,6 +180,7 @@ select.st-parts { background: #7b3fe4; color: #fff; border-color: #7b3fe4; }
 .completed li b { letter-spacing: 1px; min-width: 90px; }
 .completed li button { margin-left: auto; border: none; background: #e6e9ee; border-radius: 5px; padding: 4px 10px; cursor: pointer; font-weight: bold; }
 .ptable tr.g-head td { cursor: pointer; font-weight: bold; font-size: 15px; padding: 9px 12px; background: #e3e8f0; user-select: none; }
+.ptable tr.g-head td { border-bottom: 3px solid #1d2430; }
 .ptable tr.g-head .arrow { display: inline-block; width: 20px; font-size: 12px; }
 .ptable tr.g-head .g-count { background: #1d2430; color: #fff; border-radius: 10px; padding: 1px 8px; font-size: 12px; margin-left: 6px; }
 .ptable tr.g-todo td { background: #e3e8f0; color: #1d2430; }
@@ -869,7 +871,7 @@ const PREP_DEMO = [
   ["BX21 LNO", "MG", "31", "MG-FENCE", "MG4", "Red", "issue-keys", "Not in key safe", false, "", false],
   ["SF70 UCM", "MG", "9", "MG-COMP", "MG5", "Blue", "parts", "Front pads + discs ordered", false, "yes", false],
   ["PE67 RKS", "MG", "27", "MG-MAIN", "MG3", "White", "checked", "", false, "", true],
-  ["LD68 PTR", "VX", "7B", "VX-FRONT", "Vauxhall Astra", "Silver", "parts", "Wiper blades, NSF tyre", true, "yes", false],
+  ["LD68 PTR", "VX", "7B", "VX-FRONT", "Vauxhall Astra", "Silver", "avail", "Wiper blades, NSF tyre", true, "yes", false],
   ["YT20 HBG", "VX", "23", "VX-COMP", "Vauxhall Corsa", "White", "issue-boxed", "Behind the transporter", false, "", false],
   ["WR66 DFJ", "VX", "18", "VX-SIDE", "Vauxhall Mokka", "Grey", "checked", "", false, "wait", false],
   ["GN18 OYW", "VX", "15C", "VX-PITCH", "Vauxhall Grandland", "Black", "issue-battery", "Jump pack on charge", false, "", false],
@@ -881,13 +883,13 @@ const LOCATIONS = [
 ];
 let prepRows;
 try { prepRows = JSON.parse(store.get("prep_rows") || "null"); } catch (e) { prepRows = null; }
-const PREP_DEMO_VER = "3"; // bump to reload the example cars
+const PREP_DEMO_VER = "4"; // bump to reload the example cars
 if (!Array.isArray(prepRows) || store.get("prep_demo") !== PREP_DEMO_VER) {
   prepRows = PREP_DEMO.map(r => ({ reg: r[0], keySite: r[1], keyNo: r[2], loc: r[3], car: r[4], colour: r[5], status: r[6], notes: r[7], partsHere: r[8], auth: r[9], done: r[10] }));
   store.set("prep_demo", PREP_DEMO_VER);
 }
 const savePrep = () => store.set("prep_rows", JSON.stringify(prepRows));
-const STATUS_OPTS = [["", "Start of prep"], ["checked", "Checked"], ["parts", "Awaiting parts"]];
+const STATUS_OPTS = [["", "Start of prep"], ["checked", "Checked"], ["parts", "Awaiting parts"], ["avail", "Parts available"]];
 // Issues = something stopping us getting to the car
 const ISSUE_OPTS = [["issue-car", "Can't find car"], ["issue-keys", "Can't find keys"], ["issue-boxed", "Boxed in"], ["issue-battery", "Flat battery"], ["issue", "Other issue"]];
 const isIssue = st => String(st || "").startsWith("issue");
@@ -936,13 +938,13 @@ function paintRow(tr, row) {
 }
 const GROUPS = [
   { id: "todo", name: "To do &amp; issues", test: r => !r.done && (r.status === "" || isIssue(r.status)) },
-  { id: "checked", name: "Checked", test: r => !r.done && (r.status === "checked" || r.status === "parts") },
+  { id: "checked", name: "Checked", test: r => !r.done && ["checked", "parts", "avail"].includes(r.status) },
   { id: "done", name: "Completed", test: r => r.done }
 ];
 let prepClosed; try { prepClosed = JSON.parse(store.get("prep_closed") || "null"); } catch (e) {}
 if (!prepClosed) prepClosed = { done: true };
 // Ready = checked off, parts here and authorised
-const isReady = r => !r.done && (r.status === "checked" || r.status === "parts") && r.partsHere && r.auth === "yes";
+const isReady = r => !r.done && ["checked", "parts", "avail"].includes(r.status) && r.partsHere && r.auth === "yes";
 const rank = r => isReady(r) ? 0 : isIssue(r.status) ? 2 : 1;
 function carRow(r, i) {
   const n = (byCar[regKey(r.reg)] || { lines: [] }).lines.length;
@@ -982,6 +984,10 @@ function drawPrep() {
 }
 // Status or site changed: the car moves to its new group
 $("prepBody").addEventListener("change", e => {
+  if (e.target.dataset.f === "status") {
+    const row = prepRows[e.target.closest("tr").dataset.i];
+    if (row.status === "avail" && !row.partsHere) { row.partsHere = true; savePrep(); }
+  }
   if (["status", "keySite", "auth"].includes(e.target.dataset.f)) drawPrep();
 });
 $("prepBody").addEventListener("input", e => {
@@ -997,7 +1003,13 @@ $("prepBody").addEventListener("click", e => {
   if (head) { prepClosed[head.dataset.g] = !prepClosed[head.dataset.g]; store.set("prep_closed", JSON.stringify(prepClosed)); drawPrep(); return; }
   const btn = e.target.closest("button[data-act]"); if (!btn) return;
   const i = Number(btn.closest("tr").dataset.i), row = prepRows[i];
-  if (btn.dataset.act === "parts") { row.partsHere = !row.partsHere; savePrep(); drawPrep(); }
+  if (btn.dataset.act === "parts") {
+    row.partsHere = !row.partsHere;
+    // Parts turned up: Awaiting parts becomes Parts available (and back if unticked)
+    if (row.partsHere && row.status === "parts") row.status = "avail";
+    else if (!row.partsHere && row.status === "avail") row.status = "parts";
+    savePrep(); drawPrep();
+  }
   if (btn.dataset.act === "done") { row.done = true; savePrep(); drawPrep(); }
   if (btn.dataset.act === "undo") { row.done = false; savePrep(); drawPrep(); }
   if (btn.dataset.act === "report") openInReport(i);
@@ -1008,7 +1020,7 @@ drawPrep();
 if (store.get("vrb_tab") === "prep") showTab(true);
 
 // When changing the app: bump APP_VERSION here AND in version.json (same folder).
-const APP_VERSION = "1.13";
+const APP_VERSION = "1.14";
 const APP_DATE = "5 Dec 2026";
 $("versionText").textContent = "Version " + APP_VERSION + " (" + APP_DATE + ")";
 // Once after an update: say so
