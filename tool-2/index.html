@@ -861,13 +861,13 @@ const PREP_DEMO = [
   // reg, key site, key no, last seen, car, colour, status, notes, parts here, auth, done
   ["KN19 VXA", "MG", "12", "MG-FENCE", "MG HS", "Blue", "checked", "Ready for valet", true, "yes", false],
   ["MA17 KZE", "MG", "4A", "MG-PITCH", "MG ZS", "Black", "", "", false, "", false],
-  ["BX21 LNO", "MG", "31", "MG-FENCE", "MG4", "Red", "issue", "Warning light on, needs diag", false, "wait", false],
+  ["BX21 LNO", "MG", "31", "MG-FENCE", "MG4", "Red", "issue-keys", "Not in key safe", false, "", false],
   ["SF70 UCM", "MG", "9", "MG-COMP", "MG5", "Blue", "parts", "Front pads + discs ordered", false, "yes", false],
   ["PE67 RKS", "MG", "27", "MG-MAIN", "MG3", "White", "checked", "", false, "", true],
   ["LD68 PTR", "VX", "7B", "VX-FRONT", "Vauxhall Astra", "Silver", "parts", "Wiper blades, NSF tyre", true, "yes", false],
-  ["YT20 HBG", "VX", "23", "VX-COMP", "Vauxhall Corsa", "White", "issue", "Scratch on rear bumper", false, "wait", false],
+  ["YT20 HBG", "VX", "23", "VX-COMP", "Vauxhall Corsa", "White", "issue-boxed", "Behind the transporter", false, "", false],
   ["WR66 DFJ", "VX", "18", "VX-SIDE", "Vauxhall Mokka", "Grey", "checked", "", false, "wait", false],
-  ["GN18 OYW", "VX", "15C", "VX-PITCH", "Vauxhall Grandland", "Black", "", "", false, "", false],
+  ["GN18 OYW", "VX", "15C", "VX-PITCH", "Vauxhall Grandland", "Black", "issue-battery", "Jump pack on charge", false, "", false],
   ["CV22 XAT", "VX", "3", "VX-COMP", "Vauxhall Crossland", "Orange", "checked", "", false, "", true]
 ];
 const LOCATIONS = [
@@ -876,13 +876,21 @@ const LOCATIONS = [
 ];
 let prepRows;
 try { prepRows = JSON.parse(store.get("prep_rows") || "null"); } catch (e) { prepRows = null; }
-const PREP_DEMO_VER = "2"; // bump to reload the example cars
+const PREP_DEMO_VER = "3"; // bump to reload the example cars
 if (!Array.isArray(prepRows) || store.get("prep_demo") !== PREP_DEMO_VER) {
   prepRows = PREP_DEMO.map(r => ({ reg: r[0], keySite: r[1], keyNo: r[2], loc: r[3], car: r[4], colour: r[5], status: r[6], notes: r[7], partsHere: r[8], auth: r[9], done: r[10] }));
   store.set("prep_demo", PREP_DEMO_VER);
 }
 const savePrep = () => store.set("prep_rows", JSON.stringify(prepRows));
-const STATUS_OPTS = [["", "Start of prep"], ["checked", "Checked"], ["parts", "Awaiting parts"], ["issue", "Issue"]];
+const STATUS_OPTS = [["", "Start of prep"], ["checked", "Checked"], ["parts", "Awaiting parts"]];
+// Issues = something stopping us getting to the car
+const ISSUE_OPTS = [["issue-car", "Can't find car"], ["issue-keys", "Can't find keys"], ["issue-boxed", "Boxed in"], ["issue-battery", "Flat battery"], ["issue", "Other issue"]];
+const isIssue = st => String(st || "").startsWith("issue");
+const stClass = st => isIssue(st) ? "issue" : st;
+function statusSelect(val) {
+  const o = ([v, t]) => `<option value="${v}"${v === val ? " selected" : ""}>${t}</option>`;
+  return `<select data-f="status">` + STATUS_OPTS.map(o).join("") + `<optgroup label="Issue">` + ISSUE_OPTS.map(o).join("") + `</optgroup></select>`;
+}
 const AUTH_OPTS = [["", "—"], ["wait", "Waiting auth"], ["yes", "Authorised"]];
 const escH = v => String(v).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 function prepSelect(opts, val, field) {
@@ -915,14 +923,14 @@ function openInReport(i) {
   ($("mileage").value ? $("pad") : $("mileage")).focus();
 }
 function paintRow(tr, row) {
-  tr.className = row.status ? "st-" + row.status : "";
+  tr.className = row.status ? "st-" + stClass(row.status) : "";
   const st = tr.querySelector('[data-f="status"]'), au = tr.querySelector('[data-f="auth"]'), ks = tr.querySelector('[data-f="keySite"]');
-  st.className = row.status ? "st-" + row.status : "";
+  st.className = row.status ? "st-" + stClass(row.status) : "";
   au.className = row.auth === "wait" ? "au-wait" : row.auth === "yes" ? "au-yes" : "";
   ks.className = row.keySite === "VX" ? "k-vx" : "k-mg";
 }
 const GROUPS = [
-  { id: "todo", name: "To do &amp; issues", test: r => !r.done && (r.status === "" || r.status === "issue") },
+  { id: "todo", name: "To do &amp; issues", test: r => !r.done && (r.status === "" || isIssue(r.status)) },
   { id: "checked", name: "Checked", test: r => !r.done && (r.status === "checked" || r.status === "parts") },
   { id: "done", name: "Completed", test: r => r.done }
 ];
@@ -937,7 +945,7 @@ function carRow(r, i) {
     <td class="car">${locSelect(r.loc)}</td>
     <td class="car"><input data-f="car" value="${escH(r.car)}"></td>
     <td class="car last"><input data-f="colour" value="${escH(r.colour)}"></td>
-    <td>${prepSelect(STATUS_OPTS, r.status, "status")}</td>
+    <td>${statusSelect(r.status)}</td>
     <td><input data-f="notes" value="${escH(r.notes)}" placeholder="Notes"></td>
     <td class="w-ph"><button class="ph${r.partsHere ? " on" : ""}" data-act="parts" title="Parts here">&#10003;</button></td>
     <td>${prepSelect(AUTH_OPTS, r.auth, "auth")}</td>
@@ -959,7 +967,7 @@ function drawPrep() {
     if (!rows.length) { html += `<tr class="g-empty"><td colspan="11">Nothing here.</td></tr>`; return; }
     [["MG", "MG"], ["VX", "Vauxhall"]].forEach(([site, label]) => {
       const list = rows.filter(([r]) => (r.keySite === "VX" ? "VX" : "MG") === site)
-        .sort((x, y) => (STATUS_ORDER[x[0].status] ?? 1) - (STATUS_ORDER[y[0].status] ?? 1));
+        .sort((x, y) => (STATUS_ORDER[stClass(x[0].status)] ?? 1) - (STATUS_ORDER[stClass(y[0].status)] ?? 1));
       if (!list.length) return;
       html += list.map(([r, i]) => carRow(r, i)).join("");
     });
@@ -995,7 +1003,7 @@ drawPrep();
 if (store.get("vrb_tab") === "prep") showTab(true);
 
 // When changing the app: bump APP_VERSION here AND in version.json (same folder).
-const APP_VERSION = "1.11";
+const APP_VERSION = "1.12";
 const APP_DATE = "5 Dec 2026";
 $("versionText").textContent = "Version " + APP_VERSION + " (" + APP_DATE + ")";
 // Once after an update: say so
