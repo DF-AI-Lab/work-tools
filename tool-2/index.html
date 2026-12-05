@@ -181,10 +181,12 @@ const CATEGORIES = [
   { name: "Brakes", items: [
     { t: "Front pads" }, { t: "Rear pads" }, { t: "Front discs and pads" }, { t: "Rear discs and pads" },
     { t: "Front discs corroded" }, { t: "Rear discs corroded" }, { t: "Brake fluid due" }, { t: "Handbrake adjust" } ]},
-  { name: "Tyres & wheels", items: [
+  { name: "Tyres", items: [
     { t: "NSF tyre" }, { t: "OSF tyre" }, { t: "NSR tyre" }, { t: "OSR tyre" },
-    { t: "NSF wheel slightly buckled" }, { t: "OSF wheel slightly buckled" }, { t: "Wheel alignment" }, { t: "Alloy refurb" },
-    { t: "2 tyres", each: 2 }, { t: "4 tyres", each: 4 } ]},
+    { t: "2 tyres", each: 2 }, { t: "4 tyres", each: 4 }, { t: "Wheel alignment" } ]},
+  // "corner": pick the damage, then which wheel (NSF, OSF, NSR, OSR)
+  { name: "Wheels", items: [
+    { t: "Buckled", corner: true }, { t: "Scuffed", corner: true }, { t: "Cracked", corner: true } ]},
   { name: "Suspension & steering", items: [
     { t: "Front anti roll bar links" }, { t: "Rear anti roll bar links" }, { t: "Front shock absorbers" },
     { t: "Rear shock absorbers" }, { t: "Track rod ends" }, { t: "Lower arm bushes" }, { t: "Front springs" } ]},
@@ -202,7 +204,8 @@ const CATEGORIES = [
 ];
 
 const $ = id => document.getElementById(id);
-const state = { cat: null, item: null, lines: [] };
+const state = { cat: null, corner: null, lines: [] };
+const CORNERS = ["NSF", "OSF", "NSR", "OSR"];
 
 // Load saved data
 const SIG_DEFAULT = "Kind regards,\n\nMark Appleton\nAftersales leader\nEvans Halshaw MG York";
@@ -211,7 +214,7 @@ const store = {
   set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} },
 };
 $("signature").value = $("signature2").value = store.get("vrb_sig") || SIG_DEFAULT;
-try { Object.assign(state, JSON.parse(store.get("vrb_draft")) || {}); state.cat = null; state.item = null; } catch (e) {}
+try { Object.assign(state, JSON.parse(store.get("vrb_draft")) || {}); state.cat = null; state.corner = null; } catch (e) {}
 if (state.reg) $("reg").value = state.reg;
 if (state.mileage) $("mileage").value = state.mileage;
 
@@ -221,6 +224,13 @@ try { mine = JSON.parse(store.get("vrb_mine")) || {}; } catch (e) {}
 let typed = {}, history = [];
 try { typed = JSON.parse(store.get("vrb_typed")) || {}; } catch (e) {}
 try { history = JSON.parse(store.get("vrb_history")) || []; } catch (e) {}
+// "Tyres & wheels" was split into "Tyres" and "Wheels": move saved items across
+[[mine, "vrb_mine"], [typed, "vrb_typed"]].forEach(([obj, key]) => {
+  if (obj["Tyres & wheels"]) {
+    obj["Tyres"] = (obj["Tyres"] || []).concat(obj["Tyres & wheels"]);
+    delete obj["Tyres & wheels"]; store.set(key, JSON.stringify(obj));
+  }
+});
 function saveMine() { store.set("vrb_mine", JSON.stringify(mine)); drawSaved(); }
 
 // Keys for items: 1-8, then letters. 9 is always "type my own", 0 is back.
@@ -248,7 +258,10 @@ function drawPad() {
   };
   if (state.cat === null) {
     $("crumb").innerHTML = "Pick a <b>category</b>";
-    CATEGORIES.forEach((c, i) => add(i + 1, c.name, c.custom ? "own" : "", () => choose(i)));
+    CATEGORIES.forEach((c, i) => add(c.custom ? 9 : KEYS[i].toUpperCase(), c.name, c.custom ? "own" : "", () => choose(i)));
+  } else if (state.corner) {
+    $("crumb").innerHTML = "<b>" + CATEGORIES[state.cat].name + "</b> &rsaquo; " + state.corner.t + " &rsaquo; pick a <b>wheel</b>";
+    CORNERS.forEach((w, i) => add(i + 1, w + " wheel " + state.corner.t.toLowerCase(), "", () => choose(i)));
   } else {
     $("crumb").innerHTML = "<b>" + CATEGORIES[state.cat].name + "</b> &rsaquo; pick an item";
     catItems(state.cat).forEach((it, i) => add(KEYS[i].toUpperCase(), it.t, it.mine ? "mine" : "", () => choose(i)));
@@ -268,9 +281,13 @@ function choose(i) {
     if (!CATEGORIES[i]) return;
     if (CATEGORIES[i].custom) { typeOwn(); return; }
     state.cat = i; drawPad(); $("pad").focus();
+  } else if (state.corner) {
+    if (!CORNERS[i]) return;
+    openEntry(CORNERS[i] + " wheel " + state.corner.t.toLowerCase(), "price");
   } else {
     const it = catItems(state.cat)[i];
     if (!it) return;
+    if (it.corner) { state.corner = it; drawPad(); $("pad").focus(); return; }
     openEntry(it.t, it.ask || "price", it.each);
   }
 }
@@ -303,6 +320,8 @@ function back() {
     $("entry").classList.remove("show"); $("saveWrap").classList.remove("show");
     $("pad").focus(); return;
   }
+  // From the wheel picker, go back to the Wheels list
+  if (state.corner) { state.corner = null; drawPad(); $("pad").focus(); return; }
   $("entry").classList.remove("show");
   $("saveWrap").classList.remove("show");
   state.cat = null; drawPad(); $("pad").focus();
@@ -375,7 +394,10 @@ function update() {
 // Keys on the pad
 $("pad").addEventListener("keydown", e => {
   const k = e.key.toLowerCase();
-  if (state.cat === null && /^[1-9]$/.test(k)) { choose(Number(k) - 1); e.preventDefault(); }
+  if (state.cat === null && k === "9") { choose(CATEGORIES.findIndex(c => c.custom)); e.preventDefault(); }
+  else if (state.cat === null && k.length === 1 && KEYS.includes(k)) { if (!CATEGORIES[KEYS.indexOf(k)]?.custom) choose(KEYS.indexOf(k)); e.preventDefault(); }
+  else if (state.corner && /^[1-4]$/.test(k)) { choose(Number(k) - 1); e.preventDefault(); }
+  else if (state.corner && k.length === 1 && k !== "0") { e.preventDefault(); }
   else if (state.cat !== null && k === "9") { typeOwn(); e.preventDefault(); }
   else if (state.cat !== null && k.length === 1 && KEYS.includes(k)) { choose(KEYS.indexOf(k)); e.preventDefault(); }
   else if (e.key === "0" || e.key === "Escape") { back(); e.preventDefault(); }
