@@ -16,7 +16,13 @@ main { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 20px; 
 .top label { flex: 1; font-weight: bold; font-size: 13px; }
 input { width: 100%; font-size: 18px; padding: 8px 10px; border: 2px solid #c9d0db; border-radius: 6px; margin-top: 4px; }
 input:focus { border-color: #2f6fed; outline: none; }
-.entry select { flex: 2; min-width: 0; width: 100%; font-size: 18px; padding: 8px 10px; border: 2px solid #c9d0db; border-radius: 6px; margin-top: 4px; background: #fff; display: none; }
+/* Always light boxes, even when the computer is in dark mode */
+:root { color-scheme: light; }
+input, select, textarea { background: #fff; color: #1d2430; }
+input::placeholder { color: #9aa3b2; }
+.entry select.empty { color: #9aa3b2; }
+.entry select option { color: #1d2430; background: #fff; }
+.entry select { flex: 2; min-width: 0; width: 100%; font-size: 18px; padding: 8px 10px; border: 2px solid #c9d0db; border-radius: 6px; margin-top: 4px; background: #fff; color: #1d2430; display: none; }
 .entry select.show { display: block; }
 .entry select:focus { border-color: #2f6fed; outline: none; }
 #reg { text-transform: uppercase; font-weight: bold; letter-spacing: 1px; }
@@ -312,13 +318,14 @@ function openEntry(text, ask, each, reasons) {
   const r = $("itemReason");
   r.innerHTML = "";
   if (reasons) {
-    ["Reason?"].concat(reasons).forEach((x, i) => {
+    ["Reason"].concat(reasons).forEach((x, i) => {
       const o = document.createElement("option");
       o.value = i ? x.toLowerCase() : ""; o.textContent = i ? i + " - " + x : x;
       r.appendChild(o);
     });
   }
   r.classList.toggle("show", !!reasons);
+  r.classList.add("empty");
   $("saveWrap").classList.remove("show");
   $("entry").dataset.own = "";
   $("entry").classList.add("show");
@@ -421,10 +428,11 @@ $("pad").addEventListener("keydown", e => {
   else if (e.key === "0" || e.key === "Escape") { back(); e.preventDefault(); }
   else if (e.key === "Backspace") { if (state.lines.length) removeFromEdited(state.lines[state.lines.length - 1]); state.lines.pop(); update(); e.preventDefault(); }
 });
+$("itemReason").addEventListener("change", () => $("itemReason").classList.toggle("empty", !$("itemReason").value));
 // Reason drop-down: a number picks it, Enter moves on to the price
 $("itemReason").addEventListener("keydown", e => {
   const r = $("itemReason");
-  if (/^[0-9]$/.test(e.key) && Number(e.key) < r.options.length) { r.selectedIndex = Number(e.key); $("itemPrice").focus(); e.preventDefault(); }
+  if (/^[0-9]$/.test(e.key) && Number(e.key) < r.options.length) { r.selectedIndex = Number(e.key); r.classList.toggle("empty", !r.value); $("itemPrice").focus(); e.preventDefault(); }
   else if (e.key === "Enter") { $("itemPrice").focus(); e.preventDefault(); }
   else if (e.key === "Escape") { back(); e.preventDefault(); }
 });
