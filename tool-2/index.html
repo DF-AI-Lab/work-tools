@@ -177,6 +177,21 @@ select.st-parts { background: #7b3fe4; color: #fff; border-color: #7b3fe4; }
 .completed li { display: flex; gap: 14px; align-items: center; padding: 6px 0; border-top: 1px solid #eef1f5; font-size: 14px; }
 .completed li b { letter-spacing: 1px; min-width: 90px; }
 .completed li button { margin-left: auto; border: none; background: #e6e9ee; border-radius: 5px; padding: 4px 10px; cursor: pointer; font-weight: bold; }
+.ptable tr.g-head td { cursor: pointer; font-weight: bold; font-size: 15px; padding: 9px 12px; background: #e3e8f0; user-select: none; }
+.ptable tr.g-head .arrow { display: inline-block; width: 20px; font-size: 12px; }
+.ptable tr.g-head .g-count { background: #1d2430; color: #fff; border-radius: 10px; padding: 1px 8px; font-size: 12px; margin-left: 6px; }
+.ptable tr.g-todo td { background: #fde8e6; color: #8f1d14; }
+.ptable tr.g-checked td { background: #e3f5ea; color: #13663a; }
+.ptable tr.g-done td { background: #e6e9ee; color: #3b4657; }
+.ptable tr.g-head:hover td { filter: brightness(.97); }
+.ptable tr.g-site td { font-size: 12px; font-weight: bold; letter-spacing: 1px; padding: 4px 12px; color: #fff; }
+.ptable tr.g-site span { opacity: .75; margin-left: 4px; }
+.ptable tr.s-mg td { background: #8b1e2d; }
+.ptable tr.s-vx td { background: #1f5ad4; }
+.ptable tr.g-empty td { font-size: 13px; color: #8a94a6; padding: 8px 12px; }
+.ptable tr.g-head, .ptable tr.g-site, .ptable tr.g-empty { box-shadow: none; }
+.done.undo { border-color: #8a94a6; color: #5b6575; }
+.done.undo:hover { background: #8a94a6; color: #fff; }
 .from-prep { display: none; font-size: 13px; background: #e9effb; color: #1d2430; border-radius: 6px; padding: 6px 10px; margin-bottom: 10px; }
 .from-prep.show { display: block; }
 .prep-foot { margin-top: 10px; font-size: 13px; color: #6b7587; }
@@ -249,7 +264,6 @@ select.st-parts { background: #7b3fe4; color: #fff; border-color: #7b3fe4; }
     </tr></thead>
     <tbody id="prepBody"></tbody>
   </table>
-  <details class="completed" id="doneBox"><summary id="doneSum">Completed (0)</summary><ul id="doneList"></ul></details>
   <p class="prep-foot">Click any box to change it. Changes save as you type. <b>Report</b> opens the car in the Vehicle Report Builder; its items stay saved with that car.</p>
 </section>
 
@@ -902,11 +916,17 @@ function paintRow(tr, row) {
   au.className = row.auth === "wait" ? "au-wait" : row.auth === "yes" ? "au-yes" : "";
   ks.className = row.keySite === "VX" ? "k-vx" : "k-mg";
 }
-function drawPrep() {
-  const live = prepRows.map((r, i) => [r, i]).filter(([r]) => !r.done);
-  $("prepBody").innerHTML = live.map(([r, i]) => {
-    const n = (byCar[regKey(r.reg)] || { lines: [] }).lines.length;
-    return `<tr data-i="${i}">
+const GROUPS = [
+  { id: "todo", name: "To do &amp; issues", test: r => !r.done && (r.status === "" || r.status === "issue") },
+  { id: "checked", name: "Checked", test: r => !r.done && (r.status === "checked" || r.status === "parts") },
+  { id: "done", name: "Completed", test: r => r.done }
+];
+let prepClosed; try { prepClosed = JSON.parse(store.get("prep_closed") || "null"); } catch (e) {}
+if (!prepClosed) prepClosed = { done: true };
+const STATUS_ORDER = { issue: 0, "": 1, parts: 0, checked: 1 };
+function carRow(r, i) {
+  const n = (byCar[regKey(r.reg)] || { lines: [] }).lines.length;
+  return `<tr data-i="${i}">
     <td class="car"><input class="p-reg" data-f="reg" value="${escH(r.reg)}"></td>
     <td class="car"><div class="keybox"><select data-f="keySite" title="Which site has the key"><option${r.keySite === "MG" ? " selected" : ""}>MG</option><option${r.keySite === "VX" ? " selected" : ""}>VX</option></select><input data-f="keyNo" value="${escH(r.keyNo)}" placeholder="12A" maxlength="5"></div></td>
     <td class="car">${locSelect(r.loc)}</td>
@@ -917,15 +937,35 @@ function drawPrep() {
     <td class="w-ph"><button class="ph${r.partsHere ? " on" : ""}" data-act="parts" title="Parts here">&#10003;</button></td>
     <td>${prepSelect(AUTH_OPTS, r.auth, "auth")}</td>
     <td><button class="rep" data-act="report" title="Open in Vehicle Report Builder">Report${n ? " (" + n + ")" : ""} &rarr;</button></td>
-    <td class="w-done"><button class="done" data-act="done" title="Mark completed">&#10003;</button></td>
-  </tr>`; }).join("");
-  $("prepBody").querySelectorAll("tr").forEach(tr => paintRow(tr, prepRows[tr.dataset.i]));
-  const doneRows = prepRows.map((r, i) => [r, i]).filter(([r]) => r.done);
-  $("doneSum").textContent = "Completed (" + doneRows.length + ")";
-  $("doneList").innerHTML = doneRows.length ? doneRows.map(([r, i]) =>
-    `<li><b>${escH(r.reg.toUpperCase())}</b><span>${escH(r.car)} · ${escH(r.colour)}</span><span>${escH(r.notes)}</span><button data-undo="${i}">Undo</button></li>`).join("")
-    : '<li class="empty">Nothing completed yet.</li>';
+    <td class="w-done">${r.done
+      ? '<button class="done undo" data-act="undo" title="Not completed: move it back">&#8634;</button>'
+      : '<button class="done" data-act="done" title="Mark completed">&#10003;</button>'}</td>
+  </tr>`;
 }
+function drawPrep() {
+  const all = prepRows.map((r, i) => [r, i]);
+  let html = "";
+  GROUPS.forEach(g => {
+    const rows = all.filter(([r]) => g.test(r));
+    const closed = !!prepClosed[g.id];
+    html += `<tr class="g-head g-${g.id}" data-g="${g.id}"><td colspan="11"><span class="arrow">${closed ? "&#9654;" : "&#9660;"}</span>${g.name} <span class="g-count">${rows.length}</span></td></tr>`;
+    if (closed) return;
+    if (!rows.length) { html += `<tr class="g-empty"><td colspan="11">Nothing here.</td></tr>`; return; }
+    [["MG", "MG"], ["VX", "Vauxhall"]].forEach(([site, label]) => {
+      const list = rows.filter(([r]) => (r.keySite === "VX" ? "VX" : "MG") === site)
+        .sort((x, y) => (STATUS_ORDER[x[0].status] ?? 1) - (STATUS_ORDER[y[0].status] ?? 1));
+      if (!list.length) return;
+      html += `<tr class="g-site s-${site.toLowerCase()}"><td colspan="11">${label} <span>${list.length}</span></td></tr>`;
+      html += list.map(([r, i]) => carRow(r, i)).join("");
+    });
+  });
+  $("prepBody").innerHTML = html;
+  $("prepBody").querySelectorAll("tr[data-i]").forEach(tr => paintRow(tr, prepRows[tr.dataset.i]));
+}
+// Status or site changed: the car moves to its new group
+$("prepBody").addEventListener("change", e => {
+  if (e.target.dataset.f === "status" || e.target.dataset.f === "keySite") drawPrep();
+});
 $("prepBody").addEventListener("input", e => {
   const f = e.target.dataset.f, tr = e.target.closest("tr");
   if (!f || !tr) return;
@@ -935,15 +975,14 @@ $("prepBody").addEventListener("input", e => {
   paintRow(tr, row); savePrep();
 });
 $("prepBody").addEventListener("click", e => {
+  const head = e.target.closest("tr.g-head");
+  if (head) { prepClosed[head.dataset.g] = !prepClosed[head.dataset.g]; store.set("prep_closed", JSON.stringify(prepClosed)); drawPrep(); return; }
   const btn = e.target.closest("button[data-act]"); if (!btn) return;
   const i = Number(btn.closest("tr").dataset.i), row = prepRows[i];
   if (btn.dataset.act === "parts") { row.partsHere = !row.partsHere; btn.classList.toggle("on", row.partsHere); savePrep(); }
   if (btn.dataset.act === "done") { row.done = true; savePrep(); drawPrep(); }
+  if (btn.dataset.act === "undo") { row.done = false; savePrep(); drawPrep(); }
   if (btn.dataset.act === "report") openInReport(i);
-});
-$("doneList").addEventListener("click", e => {
-  const i = e.target.dataset.undo; if (i === undefined) return;
-  prepRows[i].done = false; savePrep(); drawPrep();
 });
 // Hide the "From Prep Tracker" banner once the reg is changed by hand
 $("reg").addEventListener("input", () => $("fromPrep").classList.remove("show"));
@@ -951,7 +990,7 @@ drawPrep();
 if (store.get("vrb_tab") === "prep") showTab(true);
 
 // When changing the app: bump APP_VERSION here AND in version.json (same folder).
-const APP_VERSION = "1.9";
+const APP_VERSION = "1.10";
 const APP_DATE = "5 Dec 2026";
 $("versionText").textContent = "Version " + APP_VERSION + " (" + APP_DATE + ")";
 // Once after an update: say so
