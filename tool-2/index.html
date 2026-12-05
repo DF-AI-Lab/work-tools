@@ -73,6 +73,10 @@ h2 { font-size: 16px; margin: 0 0 10px; }
 .pick-head .crumb { margin: 0; }
 #home { background: #2f6fed; color: #fff; border: none; border-radius: 6px; padding: 6px 14px; font-size: 15px; font-weight: bold; cursor: pointer; }
 #home:hover { background: #1f5ad4; }
+.pick-btns { display: flex; gap: 8px; }
+#numMode { background: #eef1f5; color: #1d2430; border: 2px solid #c9d0db; border-radius: 6px; padding: 4px 12px; font-size: 15px; font-weight: bold; cursor: pointer; }
+#numMode.on { background: #1f9d55; color: #fff; border-color: #1f9d55; }
+.btn.skip .n { background: #8a94a6; }
 .hdr-r { display: flex; gap: 8px; align-items: center; }
 #menuBtn { background: #3b4657; color: #fff; border: none; border-radius: 6px; width: 38px; height: 34px; font-size: 22px; line-height: 1; cursor: pointer; }
 #menuBtn:hover { background: #4d5a70; }
@@ -114,7 +118,7 @@ body.open #shade { display: block; }
     </div>
 
     <h2>Pick items</h2>
-    <div class="pick-head"><div class="crumb" id="crumb"></div><button id="home" title="Back to categories (Home key)">&#8962; Home</button></div>
+    <div class="pick-head"><div class="crumb" id="crumb"></div><span class="pick-btns"><button id="numMode" title="Numbers only: reasons show as buttons, keys work anywhere">Pick by numbers</button><button id="home" title="Back to categories (Home key)">&#8962; Home</button></span></div>
     <div id="pad" tabindex="0">
       <div class="grid" id="grid"></div>
     </div>
@@ -240,7 +244,7 @@ const CATEGORIES = [
 ];
 
 const $ = id => document.getElementById(id);
-const state = { cat: null, corner: null, lines: [] };
+const state = { cat: null, corner: null, reasonFor: null, num: false, lines: [] };
 const CORNERS = ["NSF", "OSF", "NSR", "OSR"];
 
 // Load saved data
@@ -300,6 +304,11 @@ function drawPad() {
   if (state.cat === null) {
     $("crumb").innerHTML = "Pick a <b>category</b>";
     CATEGORIES.forEach((c, i) => add(c.custom ? 9 : KEYS[i].toUpperCase(), c.name, c.custom ? "own" : "", () => choose(i)));
+  } else if (state.reasonFor) {
+    const it = state.reasonFor;
+    $("crumb").innerHTML = "<b>" + CATEGORIES[state.cat].name + "</b> &rsaquo; " + it.t + " &rsaquo; pick <b>" + (it.drop || "a reason").replace("?", "").toLowerCase() + "</b>";
+    it.reasons.forEach((x, i) => add(i + 1, typeof x === "string" ? x : x.label, "", () => choose(i)));
+    add(9, "Skip (none)", "skip", () => pickReason(-1));
   } else if (state.corner) {
     $("crumb").innerHTML = "<b>" + CATEGORIES[state.cat].name + "</b> &rsaquo; " + state.corner.t + " &rsaquo; pick a <b>wheel</b>";
     CORNERS.forEach((w, i) => add(i + 1, w + " wheel " + state.corner.t.toLowerCase(), "", () => choose(i)));
@@ -322,6 +331,8 @@ function choose(i) {
     if (!CATEGORIES[i]) return;
     if (CATEGORIES[i].custom) { typeOwn(); return; }
     state.cat = i; drawPad(); $("pad").focus();
+  } else if (state.reasonFor) {
+    if (i < state.reasonFor.reasons.length) pickReason(i);
   } else if (state.corner) {
     if (!CORNERS[i]) return;
     openEntry(CORNERS[i] + " wheel " + state.corner.t.toLowerCase(), "price");
@@ -329,8 +340,18 @@ function choose(i) {
     const it = catItems(state.cat)[i];
     if (!it) return;
     if (it.corner) { state.corner = it; drawPad(); $("pad").focus(); return; }
+    // Numbers mode: reasons show as buttons on the pad instead of the drop-down
+    if (state.num && it.reasons) { state.reasonFor = it; drawPad(); $("pad").focus(); return; }
     openEntry(it.t, it.ask || "price", it.each, it.reasons, it);
   }
+}
+
+// Numbers mode: reason picked on the pad (-1 = none), then straight to the price
+function pickReason(i) {
+  const it = state.reasonFor;
+  openEntry(it.t, it.ask || "price", it.each, it.reasons, it);
+  $("itemReason").selectedIndex = i + 1; reasonChanged();
+  $("itemPrice").focus();
 }
 
 function typeOwn() {
@@ -375,6 +396,8 @@ function back() {
     $("entry").classList.remove("show"); $("saveWrap").classList.remove("show");
     $("pad").focus(); return;
   }
+  // From the reason buttons, go back to the item list
+  if (state.reasonFor) { state.reasonFor = null; drawPad(); $("pad").focus(); return; }
   // From the wheel picker, go back to the Wheels list
   if (state.corner) { state.corner = null; drawPad(); $("pad").focus(); return; }
   $("entry").classList.remove("show");
@@ -421,6 +444,7 @@ function addLine() {
   $("entry").classList.remove("show");
   $("saveWrap").classList.remove("show");
   // Stay in the same category so more items (e.g. 4 tyres) can be added
+  state.reasonFor = null;
   update(); drawPad(); $("pad").focus();
 }
 
@@ -458,14 +482,17 @@ function update() {
 // Home: straight back to the categories (keeps the email and items)
 function goHome() {
   $("entry").classList.remove("show"); $("saveWrap").classList.remove("show");
-  state.cat = null; state.corner = null; drawPad(); $("pad").focus();
+  state.cat = null; state.corner = null; state.reasonFor = null; drawPad(); $("pad").focus();
 }
 $("home").onclick = goHome;
 document.addEventListener("keydown", e => { if (e.key === "Home" && e.target.id !== "preview" && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) { goHome(); e.preventDefault(); } });
 // Keys on the pad
-$("pad").addEventListener("keydown", e => {
+function padKey(e) {
   const k = e.key.toLowerCase();
-  if (state.cat === null && k === "9") { choose(CATEGORIES.findIndex(c => c.custom)); e.preventDefault(); }
+  if (state.reasonFor && /^[1-8]$/.test(k)) { choose(Number(k) - 1); e.preventDefault(); }
+  else if (state.reasonFor && (k === "9" || e.key === "Enter")) { pickReason(-1); e.preventDefault(); }
+  else if (state.reasonFor && k.length === 1 && k !== "0") { e.preventDefault(); }
+  else if (state.cat === null && k === "9") { choose(CATEGORIES.findIndex(c => c.custom)); e.preventDefault(); }
   else if (state.cat === null && k.length === 1 && KEYS.includes(k)) { if (!CATEGORIES[KEYS.indexOf(k)]?.custom) choose(KEYS.indexOf(k)); e.preventDefault(); }
   else if (state.corner && /^[1-4]$/.test(k)) { choose(Number(k) - 1); e.preventDefault(); }
   else if (state.corner && k.length === 1 && k !== "0") { e.preventDefault(); }
@@ -473,7 +500,24 @@ $("pad").addEventListener("keydown", e => {
   else if (state.cat !== null && k.length === 1 && KEYS.includes(k)) { choose(KEYS.indexOf(k)); e.preventDefault(); }
   else if (e.key === "0" || e.key === "Escape") { back(); e.preventDefault(); }
   else if (e.key === "Backspace") { if (state.lines.length) removeFromEdited(state.lines[state.lines.length - 1]); state.lines.pop(); update(); e.preventDefault(); }
+}
+$("pad").addEventListener("keydown", padKey);
+// Numbers mode: keys work even when the pad isn't selected (not while typing in a box)
+document.addEventListener("keydown", e => {
+  if (!state.num || e.ctrlKey || e.metaKey || e.altKey) return;
+  const t = e.target;
+  if (t === $("pad") || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+  if (t.tagName === "BUTTON" && (e.key === "Enter" || e.key === " ")) return;
+  if (document.body.classList.contains("open")) return;
+  if (e.key.length === 1 || e.key === "Escape" || e.key === "Enter") { $("pad").focus(); padKey(e); }
 });
+function setNum(on) {
+  state.num = on; store.set("vrb_num", on ? "1" : "");
+  $("numMode").classList.toggle("on", on);
+  $("numMode").textContent = on ? "Numbers ON" : "Pick by numbers";
+  state.reasonFor = null; drawPad(); $("pad").focus();
+}
+$("numMode").onclick = () => setNum(!state.num);
 function chosenOpt() {
   const r = $("itemReason");
   if (!r.classList.contains("show") || !state.entry || !state.entry.reasons || !r.value) return null;
@@ -649,7 +693,9 @@ $("clear").onclick = () => {
   update(); back(); $("reg").focus();
 };
 
-drawPad(); drawSaved(); drawTyped(); drawHistory(); update(); $("reg").focus();
+drawPad(); drawSaved(); drawTyped(); drawHistory(); update();
+if (store.get("vrb_num")) setNum(true);
+$("reg").focus();
 </script>
 </body>
 </html>
