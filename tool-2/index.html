@@ -173,6 +173,10 @@ select.st-parts { background: #f5b301; color: #1d2430; border-color: #f5b301; }
 .done-badge { background: #13663a; }
 .auth-badge { background: #1f9d55; }
 .ptable td.done-when { font-size: 13px; color: #13663a; font-weight: bold; padding-left: 10px; cursor: help; }
+#notesPop { position: fixed; z-index: 60; display: none; max-width: 340px; background: #1d2430; color: #fff; border-radius: 10px; padding: 12px 14px; font-size: 14px; line-height: 1.4; box-shadow: 0 8px 24px rgba(0,0,0,.25); pointer-events: none; white-space: pre-wrap; }
+#notesPop.show { display: block; }
+#notesPop b { display: block; font-size: 12px; color: #9be0b8; margin-bottom: 4px; }
+#notesPop::after { content: ""; position: absolute; left: 24px; bottom: -7px; border: 7px solid transparent; border-bottom: 0; border-top-color: #1d2430; }
 .has-notes { font-weight: normal; font-size: 11px; background: #fff; color: #5b6575; border: 1px solid #c9d0db; border-radius: 4px; padding: 1px 6px; margin-left: 6px; }
 .ptable tr.row-done td, .ptable tr.row-done td.car { background: #eef8f1; }
 .ptable span.ph { cursor: default; }
@@ -272,6 +276,7 @@ select.st-parts { background: #f5b301; color: #1d2430; border-color: #f5b301; }
   </section>
 </main>
 
+<div id="notesPop" role="tooltip"></div>
 <section id="tabPrep">
   <div class="prep-head"><h2>Prep tracker</h2><span class="mock">Mock-up: made-up cars, saved on this computer only</span></div>
   <table class="ptable">
@@ -979,7 +984,7 @@ function fmtDone(t) {
 // Completed: notes are kept in the background (hover the date to see them)
 function doneCells(r) {
   return `<td><span class="done-badge">Completed</span></td>
-    <td class="done-when" title="${r.notes ? "Notes: " + escH(r.notes) : "No notes"}">Completed ${escH(fmtDone(r.doneAt))}${r.notes ? ' <span class="has-notes">notes</span>' : ""}</td>
+    <td class="done-when" data-notes="${escH(r.notes || "")}" data-when="${escH(fmtDone(r.doneAt))}">Completed ${escH(fmtDone(r.doneAt))}${r.notes ? ' <span class="has-notes">notes</span>' : ""}</td>
     <td class="w-ph"><span class="ph on">&#10003;</span></td>
     <td><span class="auth-badge">Authorised</span></td>`;
 }
@@ -1062,13 +1067,27 @@ $("prepBody").addEventListener("click", e => {
   }
   if (btn.dataset.act === "report") openInReport(i);
 });
+// Completed notes: a box floats above the date when you hover it (nothing moves)
+function showNotes(td) {
+  const pop = $("notesPop");
+  pop.innerHTML = "<b>Completed " + escH(td.dataset.when) + "</b>" + (td.dataset.notes ? escH(td.dataset.notes) : "<i>No notes</i>");
+  pop.classList.add("show");
+  const r = td.getBoundingClientRect();
+  pop.style.left = Math.max(8, r.left) + "px";
+  pop.style.top = (r.top - pop.offsetHeight - 8) + "px";
+}
+const hideNotes = () => $("notesPop").classList.remove("show");
+$("prepBody").addEventListener("mouseover", e => { const td = e.target.closest("td.done-when"); if (td) showNotes(td); });
+$("prepBody").addEventListener("mouseout", e => { const td = e.target.closest("td.done-when"); if (td && !td.contains(e.relatedTarget)) hideNotes(); });
+$("prepBody").addEventListener("click", e => { const td = e.target.closest("td.done-when"); if (td) showNotes(td); });
+window.addEventListener("scroll", hideNotes, true);
 // Hide the "From Prep Tracker" banner once the reg is changed by hand
 $("reg").addEventListener("input", () => $("fromPrep").classList.remove("show"));
 drawPrep();
 if (store.get("vrb_tab") === "prep") showTab(true);
 
 // When changing the app: bump APP_VERSION here AND in version.json (same folder).
-const APP_VERSION = "1.17";
+const APP_VERSION = "1.18";
 const APP_DATE = "5 Dec 2026";
 $("versionText").textContent = "Version " + APP_VERSION + " (" + APP_DATE + ")";
 // Once after an update: say so
