@@ -183,7 +183,8 @@ const CATEGORIES = [
     { t: "Front discs corroded" }, { t: "Rear discs corroded" }, { t: "Brake fluid due" }, { t: "Handbrake adjust" } ]},
   { name: "Tyres & wheels", items: [
     { t: "NSF tyre" }, { t: "OSF tyre" }, { t: "NSR tyre" }, { t: "OSR tyre" },
-    { t: "NSF wheel slightly buckled" }, { t: "OSF wheel slightly buckled" }, { t: "Wheel alignment" }, { t: "Alloy refurb" } ]},
+    { t: "NSF wheel slightly buckled" }, { t: "OSF wheel slightly buckled" }, { t: "Wheel alignment" }, { t: "Alloy refurb" },
+    { t: "2 tyres", each: 2 }, { t: "4 tyres", each: 4 } ]},
   { name: "Suspension & steering", items: [
     { t: "Front anti roll bar links" }, { t: "Rear anti roll bar links" }, { t: "Front shock absorbers" },
     { t: "Rear shock absorbers" }, { t: "Track rod ends" }, { t: "Lower arm bushes" }, { t: "Front springs" } ]},
@@ -270,7 +271,7 @@ function choose(i) {
   } else {
     const it = catItems(state.cat)[i];
     if (!it) return;
-    openEntry(it.t, it.ask || "price");
+    openEntry(it.t, it.ask || "price", it.each);
   }
 }
 
@@ -284,13 +285,14 @@ function typeOwn() {
   }
 }
 
-function openEntry(text, ask) {
+function openEntry(text, ask, each) {
   $("saveWrap").classList.remove("show");
   $("entry").dataset.own = "";
   $("entry").classList.add("show");
   $("itemText").value = text;
   $("itemPrice").value = "";
-  $("itemPrice").placeholder = ask === "date" ? "date e.g. 25.08.2026" : "£ price (optional)";
+  $("itemPrice").placeholder = ask === "date" ? "date e.g. 25.08.2026" : each ? "£ price each" : "£ price (optional)";
+  $("itemPrice").dataset.each = each || "";
   $("itemPrice").dataset.ask = ask;
   (text ? $("itemPrice") : $("itemText")).focus();
 }
@@ -310,7 +312,14 @@ function addLine() {
   const text = $("itemText").value.trim();
   if (!text) return;
   const extra = $("itemPrice").value.trim();
-  const tail = $("itemPrice").dataset.ask === "date" ? extra : money(extra);
+  let tail = $("itemPrice").dataset.ask === "date" ? extra : money(extra);
+  // "2 tyres" / "4 tyres": price is each, so add the total
+  const each = Number($("itemPrice").dataset.each);
+  const one = parseFloat(extra.replace(/[£,]/g, ""));
+  if (each && tail && !isNaN(one)) {
+    const total = one * each;
+    tail += " each, £" + (Number.isInteger(total) ? total : total.toFixed(2)) + " total";
+  }
   const line = tail ? text + " " + tail : text;
   state.lines.push(line);
   if (state.edited) addToEdited(line);
