@@ -232,17 +232,18 @@ const CATEGORIES = [
     { t: "Spring", p: "Springs", reasons: CORNERS6, drop: "Which one?" },
     { t: "Trailing arm bush", p: "Trailing arm bushes", reasons: CORNERS6, drop: "Which one?" },
     { t: "Axle bush", p: "Axle bushes", reasons: ONE_OR_PAIR, drop: "How many?" } ]},
-  { name: "Engine & service", items: [
+  { name: "Engine, service & MOT", items: [
     { t: "Service due" }, { t: "Oil and filter" }, { t: "Air filter" }, { t: "Pollen filter" },
     { t: "Spark plugs" }, { t: "Cambelt due" }, { t: "Oil leak" }, { t: "Engine light on" }, { t: "Brake fluid due" },
-    { t: "No service history" } ]},
+    { t: "No service history" },
+    // Dates last
+    { t: "Last serviced", ask: "date" }, { t: "Service OK", ask: "date" },
+    { t: "MOT not due till", ask: "date" }, { t: "MOT due", ask: "date" } ]},
   { name: "Clutch & gearbox", items: [
     { t: "Clutch very high but operates ok" }, { t: "Clutch slipping" }, { t: "Clutch replacement" }, { t: "Gearbox noise" } ]},
   { name: "Air con & electrics", items: [
     { t: "Air con", reasons: AIRCON }, { t: "Battery replace" }, { t: "Bulb out" },
     { t: "Wiper blade", p: "Wiper blades", reasons: WIPERS, drop: "Which one?" }, { t: "Key battery" } ]},
-  { name: "Service & MOT dates", items: [
-    { t: "Last serviced", ask: "date" }, { t: "MOT not due till", ask: "date" }, { t: "Service OK", ask: "date" } ]},
   { name: "Type my own", custom: true },
 ];
 
@@ -268,11 +269,15 @@ let typed = {}, history = [];
 try { typed = JSON.parse(store.get("vrb_typed")) || {}; } catch (e) {}
 try { history = JSON.parse(store.get("vrb_history")) || []; } catch (e) {}
 // "Tyres & wheels" was split into "Tyres" and "Wheels": move saved items across
+// Same when "Engine & service" and "Service & MOT dates" became "Engine, service & MOT"
+const RENAMED = { "Tyres & wheels": "Tyres", "Engine & service": "Engine, service & MOT", "Service & MOT dates": "Engine, service & MOT" };
 [[mine, "vrb_mine"], [typed, "vrb_typed"]].forEach(([obj, key]) => {
-  if (obj["Tyres & wheels"]) {
-    obj["Tyres"] = (obj["Tyres"] || []).concat(obj["Tyres & wheels"]);
-    delete obj["Tyres & wheels"]; store.set(key, JSON.stringify(obj));
-  }
+  Object.keys(RENAMED).forEach(from => {
+    if (!obj[from]) return;
+    const to = RENAMED[from];
+    obj[to] = (obj[to] || []).concat(obj[from].filter(t => !(obj[to] || []).includes(t)));
+    delete obj[from]; store.set(key, JSON.stringify(obj));
+  });
 });
 // "Cut to NSR tyre" is now covered by the tyre reason drop-down: remove it once
 if (!store.get("vrb_cut_removed")) {
