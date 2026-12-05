@@ -210,6 +210,13 @@ body.adding #addShade, body.adding #addBox { display: block; }
 #addReg { text-transform: uppercase; font-weight: bold; letter-spacing: 1px; }
 #addKeyNo { text-transform: uppercase; }
 #addSave { background: #2f6fed; color: #fff; }
+.hidden-box { display: none !important; }
+#addColour { margin-top: 6px; }
+.ac-wrap { position: relative; display: block; }
+.ac-list { display: none; position: absolute; left: 0; right: 0; top: calc(100% + 2px); z-index: 5; background: #fff; border: 1px solid #c9d0db; border-radius: 6px; box-shadow: 0 6px 16px rgba(0,0,0,.12); max-height: 240px; overflow-y: auto; }
+.ac-list.show { display: block; }
+.ac-item { display: block; padding: 7px 10px; font-weight: normal; font-size: 15px; cursor: pointer; }
+.ac-item.on, .ac-item:hover { background: #e9effb; }
 #addMsg.err { color: #d93025; font-weight: bold; }
 .ptable tr.just-added td { animation: flashNew 2s ease-out; }
 @keyframes flashNew { from { background: #fff3b0; } }
@@ -332,8 +339,8 @@ body.adding #addShade, body.adding #addBox { display: block; }
     <label>Reg <input id="addReg" placeholder="AB12 CDE" autocomplete="off"></label>
     <label>Key <span class="keybox add-key"><select id="addKeySite"><option>MG</option><option>VX</option></select><input id="addKeyNo" placeholder="12A" maxlength="5"></span></label>
     <label>Last seen <select id="addLoc"></select></label>
-    <label>Car <input id="addCar" placeholder="MG ZS"></label>
-    <label>Colour <input id="addColour" placeholder="Black"></label>
+    <label>Car <span class="ac-wrap"><input id="addCar" placeholder="Start typing, e.g. Vaux" autocomplete="off"><span class="ac-list" id="addCarList"></span></span></label>
+    <label>Colour <select id="addColourSel"></select><input id="addColour" placeholder="Type the colour" class="hidden-box"></label>
   </div>
   <p class="note" id="addMsg">Not sure where it is yet? Pick just MG or Vauxhall under Last seen.</p>
   <div class="actions"><button id="addSave">Add vehicle</button></div>
@@ -1217,9 +1224,24 @@ SITES.forEach(([site, label]) => {
 });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && document.body.classList.contains("issues")) closeIssues(); });
 // ---------- Add vehicle ----------
+const COLOURS = ["Black", "White", "Grey", "Silver", "Blue", "Red", "Green", "Orange", "Yellow", "Brown", "Beige", "Purple"];
+const STARTER_CARS = ["MG3", "MG4", "MG5", "MG ZS", "MG ZS EV", "MG HS", "MG HS Plug-in", "MG Cyberster", "MGS5",
+  "Vauxhall Corsa", "Vauxhall Corsa Electric", "Vauxhall Astra", "Vauxhall Astra Sports Tourer", "Vauxhall Mokka", "Vauxhall Mokka Electric",
+  "Vauxhall Grandland", "Vauxhall Frontera", "Vauxhall Crossland", "Vauxhall Insignia", "Vauxhall Combo", "Vauxhall Vivaro"];
+let savedCars; try { savedCars = JSON.parse(store.get("prep_cars") || "[]"); } catch (e) { savedCars = []; }
+function rememberCar(c) {
+  c = c.trim(); if (!c || allCars().some(x => x.toLowerCase() === c.toLowerCase())) return;
+  savedCars.push(c); store.set("prep_cars", JSON.stringify(savedCars));
+}
+const allCars = () => [...new Set([...STARTER_CARS, ...savedCars, ...prepRows.map(r => r.car).filter(Boolean)])];
 function openAdd() {
   ["addReg", "addKeyNo", "addCar", "addColour"].forEach(id => $(id).value = "");
   $("addLoc").innerHTML = locOptions("");
+  $("addKeySite").value = "MG";
+  $("addLoc").value = $("addKeySite").value + "-ANY"; // site only until someone finds the spot
+  $("addColourSel").innerHTML = '<option value="">— pick —</option>' + COLOURS.map(c => `<option>${c}</option>`).join("") + '<option value="__other">Other (type it)</option>';
+  $("addColour").classList.add("hidden-box");
+  $("addCarList").classList.remove("show");
   $("addMsg").classList.remove("err");
   $("addMsg").textContent = "Not sure where it is yet? Pick just MG or Vauxhall under Last seen.";
   document.body.classList.add("adding");
@@ -1230,13 +1252,48 @@ function saveAdd() {
   const reg = $("addReg").value.trim().toUpperCase();
   if (!reg) { $("addMsg").textContent = "Put the reg in first."; $("addMsg").classList.add("err"); $("addReg").focus(); return; }
   prepRows.push({ reg, keySite: $("addKeySite").value, keyNo: $("addKeyNo").value.trim().toUpperCase(), loc: $("addLoc").value,
-    car: $("addCar").value.trim(), colour: $("addColour").value.trim(), status: "", notes: "", partsHere: false, auth: "", done: false, stage: "todo" });
-  savePrep();
+    car: $("addCar").value.trim(), colour: ($("addColourSel").value === "__other" ? $("addColour").value : $("addColourSel").value).trim(), status: "", notes: "", partsHere: false, auth: "", done: false, stage: "todo" });
+  savePrep(); rememberCar($("addCar").value);
   prepClosed.todo = false; store.set("prep_closed", JSON.stringify(prepClosed));
   closeAdd(); drawPrep();
   const tr = $("prepBody").querySelector(`tr[data-i="${prepRows.length - 1}"]`);
   if (tr) { tr.classList.add("just-added"); tr.scrollIntoView({ block: "center" }); }
 }
+// Key site changes the "not known yet" Last seen to match
+$("addKeySite").addEventListener("change", () => { if (/-ANY$/.test($("addLoc").value) || !$("addLoc").value) $("addLoc").value = $("addKeySite").value + "-ANY"; });
+// Colour: pick from the list, or "Other" to type one
+$("addColourSel").addEventListener("change", () => {
+  const other = $("addColourSel").value === "__other";
+  $("addColour").classList.toggle("hidden-box", !other);
+  if (other) $("addColour").focus();
+});
+// Car: suggestions as you type (starter list + every car typed before). Tab or Enter picks.
+let acPick = 0, acItems = [];
+function drawCarList() {
+  const q = $("addCar").value.trim().toLowerCase();
+  if (!q) { $("addCarList").classList.remove("show"); acItems = []; return; }
+  acItems = allCars().filter(c => c.toLowerCase().includes(q))
+    .sort((a, b) => (a.toLowerCase().startsWith(q) ? 0 : 1) - (b.toLowerCase().startsWith(q) ? 0 : 1)).slice(0, 8);
+  if (acItems.length === 1 && acItems[0].toLowerCase() === q) acItems = [];
+  acPick = 0;
+  $("addCarList").innerHTML = acItems.map((c, i) => `<span class="ac-item${i === 0 ? " on" : ""}" data-c="${escH(c)}">${escH(c)}</span>`).join("");
+  $("addCarList").classList.toggle("show", acItems.length > 0);
+}
+function pickCar(c) { $("addCar").value = c; $("addCarList").classList.remove("show"); acItems = []; }
+$("addCar").addEventListener("input", drawCarList);
+$("addCar").addEventListener("keydown", e => {
+  if (!acItems.length) return;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    acPick = (acPick + (e.key === "ArrowDown" ? 1 : -1) + acItems.length) % acItems.length;
+    $("addCarList").querySelectorAll(".ac-item").forEach((el, i) => el.classList.toggle("on", i === acPick));
+    e.preventDefault();
+  } else if (e.key === "Tab" || e.key === "Enter") {
+    pickCar(acItems[acPick]);
+    if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); }
+  } else if (e.key === "Escape") { $("addCarList").classList.remove("show"); acItems = []; e.stopPropagation(); }
+});
+$("addCarList").addEventListener("mousedown", e => { const it = e.target.closest(".ac-item"); if (it) { e.preventDefault(); pickCar(it.dataset.c); $("addColourSel").focus(); } });
+$("addCar").addEventListener("blur", () => setTimeout(() => $("addCarList").classList.remove("show"), 150));
 $("addBtn").onclick = openAdd;
 $("addClose").onclick = closeAdd;
 $("addShade").onclick = closeAdd;
@@ -1251,7 +1308,7 @@ drawPrep();
 if (store.get("vrb_tab") === "prep") showTab(true);
 
 // When changing the app: bump APP_VERSION here AND in version.json (same folder).
-const APP_VERSION = "1.22";
+const APP_VERSION = "1.23";
 const APP_DATE = "5 Dec 2026";
 $("versionText").textContent = "Version " + APP_VERSION + " (" + APP_DATE + ")";
 // Once after an update: say so
