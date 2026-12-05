@@ -178,17 +178,24 @@ select.st-parts { background: #f5b301; color: #1d2430; border-color: #f5b301; }
 #issuesBtn:hover { background: #b9251c; }
 #issuesBtn span { background: #fff; color: #d93025; border-radius: 10px; padding: 0 7px; margin-left: 4px; font-size: 13px; }
 #issuesShade { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 70; }
-#issuesBox { display: none; position: fixed; z-index: 71; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(760px, 94vw); max-height: 92vh; overflow-y: auto; background: #fff; border-radius: 12px; padding: 18px 20px; box-shadow: 0 20px 50px rgba(0,0,0,.3); }
+#issuesBox { display: none; position: fixed; z-index: 71; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(1200px, 96vw); max-height: 92vh; overflow-y: auto; background: #fff; border-radius: 12px; padding: 18px 20px; box-shadow: 0 20px 50px rgba(0,0,0,.3); }
 body.issues #issuesShade, body.issues #issuesBox { display: block; }
 .ib-head { display: flex; justify-content: space-between; align-items: center; }
 .ib-head h2 { margin: 0; font-size: 19px; }
 #issuesClose { border: none; background: #eef1f5; border-radius: 6px; width: 36px; height: 36px; font-size: 22px; cursor: pointer; }
-#issuesPick { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
-#issuesPick label { display: flex; align-items: center; gap: 6px; background: #fdf0ef; border: 1px solid #f3c4c0; border-radius: 6px; padding: 5px 9px; font-size: 13px; cursor: pointer; }
-#issuesPick label b { letter-spacing: 1px; }
-#issuesPick input { width: auto; margin: 0; transform: scale(1.2); }
-#issuesText { width: 100%; height: 340px; font-family: inherit; font-size: 15px; line-height: 1.5; border: 1px solid #d8dee8; border-radius: 8px; padding: 12px; background: #fffef9; resize: vertical; }
-#issuesCopy { background: #1f9d55; color: #fff; }
+.ib-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 900px) { .ib-cols { grid-template-columns: 1fr; } }
+.ib-col { border: 1px solid #e3e7ee; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.ib-col h3 { margin: 0; font-size: 16px; color: #fff; border-radius: 6px; padding: 6px 10px; }
+.ib-col h3 span { background: #fff; color: #1d2430; border-radius: 10px; padding: 0 7px; font-size: 12px; margin-left: 4px; }
+.ib-mg h3 { background: #8b1e2d; } .ib-vx h3 { background: #1f5ad4; }
+.ib-pick { display: flex; flex-wrap: wrap; gap: 6px; min-height: 28px; }
+.ib-pick label { display: flex; align-items: center; gap: 6px; background: #fdf0ef; border: 1px solid #f3c4c0; border-radius: 6px; padding: 5px 9px; font-size: 13px; cursor: pointer; }
+.ib-pick label b { letter-spacing: 1px; }
+.ib-pick input { width: auto; margin: 0; transform: scale(1.2); }
+.ib-col textarea { width: 100%; height: 330px; font-family: inherit; font-size: 15px; line-height: 1.5; border: 1px solid #d8dee8; border-radius: 8px; padding: 12px; background: #fffef9; resize: vertical; }
+.ib-copy { margin-top: auto; background: #1f9d55; color: #fff; border: none; border-radius: 8px; padding: 12px; font-size: 16px; font-weight: bold; cursor: pointer; }
+.ib-copy:disabled { background: #c9d0db; cursor: default; }
 #notesPop { position: fixed; z-index: 60; display: none; max-width: 340px; background: #1d2430; color: #fff; border-radius: 10px; padding: 12px 14px; font-size: 14px; line-height: 1.4; box-shadow: 0 8px 24px rgba(0,0,0,.25); pointer-events: none; white-space: pre-wrap; }
 #notesPop.show { display: block; }
 #notesPop b { display: block; font-size: 12px; color: #9be0b8; margin-bottom: 4px; }
@@ -296,10 +303,13 @@ body.issues #issuesShade, body.issues #issuesBox { display: block; }
 <div id="issuesShade"></div>
 <div id="issuesBox" role="dialog" aria-label="Report issues">
   <div class="ib-head"><h2>Report issues</h2><button id="issuesClose" aria-label="Close">&times;</button></div>
-  <p class="note">Untick any car you don't want in the email. You can also type in the email before copying.</p>
-  <div id="issuesPick"></div>
-  <textarea id="issuesText" spellcheck="true"></textarea>
-  <div class="actions"><button id="issuesCopy">Copy for email</button></div>
+  <p class="note">One email per site, by the Key (MG or VX). Untick any car to leave it out. You can type in the email before copying.</p>
+  <div class="ib-cols">
+    <div class="ib-col ib-mg"><h3>MG <span id="issuesNumMG">0</span></h3><div class="ib-pick" id="issuesPickMG"></div>
+      <textarea id="issuesTextMG" spellcheck="true"></textarea><button class="ib-copy" id="issuesCopyMG">Copy MG email</button></div>
+    <div class="ib-col ib-vx"><h3>Vauxhall <span id="issuesNumVX">0</span></h3><div class="ib-pick" id="issuesPickVX"></div>
+      <textarea id="issuesTextVX" spellcheck="true"></textarea><button class="ib-copy" id="issuesCopyVX">Copy Vauxhall email</button></div>
+  </div>
 </div>
 <section id="tabPrep">
   <div class="prep-head"><h2>Prep tracker</h2><span class="prep-head-r"><span class="mock">Mock-up: made-up cars, saved on this computer only</span><button id="issuesBtn">&#9888; Report issues <span id="issuesCount">0</span></button></span></div>
@@ -1112,43 +1122,43 @@ const locName = v => { for (const [site, list] of LOCATIONS) for (const [k, t] o
 const issueRows = () => prepRows.map((r, i) => [r, i]).filter(([r]) => !r.done && isIssue(r.status));
 let issuesOff = new Set();
 function countIssues() { $("issuesCount").textContent = issueRows().length; }
-function buildIssues() {
-  let msg = "Hi\n\nThe following cars have issues:\n";
-  let n = 0;
-  [["MG", "MG"], ["VX", "Vauxhall"]].forEach(([site, label]) => {
-    const list = issueRows().filter(([r, i]) => (r.keySite === "VX" ? "VX" : "MG") === site && !issuesOff.has(i));
-    if (!list.length) return;
-    msg += "\n" + label + "\n";
-    list.forEach(([r]) => {
-      n++;
-      const bits = [r.car + (r.colour ? ", " + r.colour : ""), "Key " + r.keySite + " " + r.keyNo];
-      if (r.loc) bits.push("Last seen " + locName(r.loc));
-      msg += n + ". " + r.reg.toUpperCase() + " - " + bits.join(". ") + ". " + issueName(r.status).toUpperCase() + (r.notes ? ": " + r.notes : "") + "\n";
-    });
+const SITES = [["MG", "MG"], ["VX", "Vauxhall"]];
+const siteOf = r => r.keySite === "VX" ? "VX" : "MG";
+function buildIssues(site) {
+  const list = issueRows().filter(([r, i]) => siteOf(r) === site && !issuesOff.has(i));
+  let msg = "Hi\n\nThe following cars have issues:\n\n";
+  list.forEach(([r], n) => {
+    const bits = [r.car + (r.colour ? ", " + r.colour : ""), "Key " + r.keySite + " " + r.keyNo];
+    if (r.loc) bits.push("Last seen " + locName(r.loc));
+    msg += (n + 1) + ". " + r.reg.toUpperCase() + " - " + bits.join(". ") + ". " + issueName(r.status).toUpperCase() + (r.notes ? ": " + r.notes : "") + "\n";
   });
-  if (!n) msg += "\nNo cars picked.\n";
-  $("issuesText").value = msg + "\n" + $("signature").value;
+  $("issuesText" + site).value = list.length ? msg + "\n" + $("signature").value : "";
+  $("issuesText" + site).placeholder = "No " + (site === "VX" ? "Vauxhall" : "MG") + " cars with an issue.";
+  $("issuesCopy" + site).disabled = !list.length;
+  $("issuesNum" + site).textContent = list.length;
 }
 function openIssues() {
   issuesOff = new Set();
-  const rows = issueRows();
-  $("issuesPick").innerHTML = rows.length ? rows.map(([r, i]) =>
-    `<label><input type="checkbox" data-i="${i}" checked><b>${escH(r.reg.toUpperCase())}</b> ${escH(issueName(r.status))}</label>`).join("")
-    : '<span class="empty">No cars have an issue right now.</span>';
-  buildIssues();
+  SITES.forEach(([site]) => {
+    const rows = issueRows().filter(([r]) => siteOf(r) === site);
+    $("issuesPick" + site).innerHTML = rows.map(([r, i]) =>
+      `<label><input type="checkbox" data-i="${i}" data-site="${site}" checked><b>${escH(r.reg.toUpperCase())}</b> ${escH(issueName(r.status))}</label>`).join("");
+    buildIssues(site);
+  });
   document.body.classList.add("issues");
-  $("issuesCopy").focus();
 }
 const closeIssues = () => document.body.classList.remove("issues");
 $("issuesBtn").onclick = openIssues;
 $("issuesClose").onclick = closeIssues;
 $("issuesShade").onclick = closeIssues;
-$("issuesPick").addEventListener("change", e => {
-  const i = Number(e.target.dataset.i);
-  e.target.checked ? issuesOff.delete(i) : issuesOff.add(i);
-  buildIssues();
+SITES.forEach(([site, label]) => {
+  $("issuesPick" + site).addEventListener("change", e => {
+    const i = Number(e.target.dataset.i);
+    e.target.checked ? issuesOff.delete(i) : issuesOff.add(i);
+    buildIssues(site);
+  });
+  $("issuesCopy" + site).onclick = () => copyText($("issuesText" + site).value, $("issuesCopy" + site), "Copy " + label + " email");
 });
-$("issuesCopy").onclick = () => copyText($("issuesText").value, $("issuesCopy"), "Copy for email");
 document.addEventListener("keydown", e => { if (e.key === "Escape" && document.body.classList.contains("issues")) closeIssues(); });
 // Hide the "From Prep Tracker" banner once the reg is changed by hand
 $("reg").addEventListener("input", () => $("fromPrep").classList.remove("show"));
@@ -1156,7 +1166,7 @@ drawPrep();
 if (store.get("vrb_tab") === "prep") showTab(true);
 
 // When changing the app: bump APP_VERSION here AND in version.json (same folder).
-const APP_VERSION = "1.20";
+const APP_VERSION = "1.21";
 const APP_DATE = "5 Dec 2026";
 $("versionText").textContent = "Version " + APP_VERSION + " (" + APP_DATE + ")";
 // Once after an update: say so
