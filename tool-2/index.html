@@ -16,6 +16,9 @@ main { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 20px; 
 .top label { flex: 1; font-weight: bold; font-size: 13px; }
 input { width: 100%; font-size: 18px; padding: 8px 10px; border: 2px solid #c9d0db; border-radius: 6px; margin-top: 4px; }
 input:focus { border-color: #2f6fed; outline: none; }
+.entry select { flex: 2; min-width: 0; width: 100%; font-size: 18px; padding: 8px 10px; border: 2px solid #c9d0db; border-radius: 6px; margin-top: 4px; background: #fff; display: none; }
+.entry select.show { display: block; }
+.entry select:focus { border-color: #2f6fed; outline: none; }
 #reg { text-transform: uppercase; font-weight: bold; letter-spacing: 1px; }
 .crumb { font-size: 14px; color: #5b6575; margin: 6px 0 10px; min-height: 20px; }
 .crumb b { color: #1d2430; }
@@ -28,8 +31,8 @@ input:focus { border-color: #2f6fed; outline: none; }
 .btn.back .n { background: #8a94a6; }
 .entry { display: none; margin-top: 12px; gap: 8px; }
 .entry.show { display: flex; }
-.entry .text { flex: 3; }
-.entry .price { flex: 1; }
+.entry .text { flex: 3; min-width: 0; }
+.entry .price { flex: 1; min-width: 130px; }
 .hint { font-size: 12px; color: #6b7587; margin-top: 8px; }
 .hint kbd { background: #eef1f5; border: 1px solid #c9d0db; border-radius: 3px; padding: 0 4px; }
 #preview { width: 100%; resize: vertical; font-family: inherit; color: inherit; font-size: 16px; line-height: 1.5; border: 1px solid #d8dee8; border-radius: 8px; padding: 14px; min-height: 360px; background: #fffef9; }
@@ -106,6 +109,7 @@ body.open #shade { display: block; }
 
     <div class="entry" id="entry">
       <input class="text" id="itemText">
+      <select id="itemReason" title="Reason (press a number)"></select>
       <input class="price" id="itemPrice" placeholder="£ price">
     </div>
     <label class="save" id="saveWrap"><input type="checkbox" id="saveIt"> <span id="saveLabel">Save to this list</span></label>
@@ -175,6 +179,8 @@ body.open #shade { display: block; }
 
 <script>
 // Each category: name + items. "ask" sets what the second box asks for.
+// Reason drop-down for tyres (added after the item, e.g. "NSF tyre worn")
+const TYRE = ["Worn", "Cut", "Bulge", "Wearing on edge", "Perished"];
 const CATEGORIES = [
   { name: "Prep & plates", items: [
     { t: "Mechanical prep" }, { t: "Plates" }, { t: "Windscreen chip" }, { t: "Bodywork damage" } ]},
@@ -182,8 +188,8 @@ const CATEGORIES = [
     { t: "Front pads" }, { t: "Rear pads" }, { t: "Front discs and pads" }, { t: "Rear discs and pads" },
     { t: "Front discs corroded" }, { t: "Rear discs corroded" }, { t: "Brake fluid due" }, { t: "Handbrake adjust" } ]},
   { name: "Tyres", items: [
-    { t: "NSF tyre" }, { t: "OSF tyre" }, { t: "NSR tyre" }, { t: "OSR tyre" },
-    { t: "2 tyres", each: 2 }, { t: "4 tyres", each: 4 }, { t: "Wheel alignment" } ]},
+    { t: "NSF tyre", reasons: TYRE }, { t: "OSF tyre", reasons: TYRE }, { t: "NSR tyre", reasons: TYRE }, { t: "OSR tyre", reasons: TYRE },
+    { t: "2 tyres", each: 2, reasons: TYRE }, { t: "4 tyres", each: 4, reasons: TYRE }, { t: "Wheel alignment" } ]},
   // "corner": pick the damage, then which wheel (NSF, OSF, NSR, OSR)
   { name: "Wheels", items: [
     { t: "Buckled", corner: true }, { t: "Scuffed", corner: true }, { t: "Cracked", corner: true } ]},
@@ -288,7 +294,7 @@ function choose(i) {
     const it = catItems(state.cat)[i];
     if (!it) return;
     if (it.corner) { state.corner = it; drawPad(); $("pad").focus(); return; }
-    openEntry(it.t, it.ask || "price", it.each);
+    openEntry(it.t, it.ask || "price", it.each, it.reasons);
   }
 }
 
@@ -302,16 +308,26 @@ function typeOwn() {
   }
 }
 
-function openEntry(text, ask, each) {
+function openEntry(text, ask, each, reasons) {
+  const r = $("itemReason");
+  r.innerHTML = "";
+  if (reasons) {
+    ["Reason?"].concat(reasons).forEach((x, i) => {
+      const o = document.createElement("option");
+      o.value = i ? x.toLowerCase() : ""; o.textContent = i ? i + " - " + x : x;
+      r.appendChild(o);
+    });
+  }
+  r.classList.toggle("show", !!reasons);
   $("saveWrap").classList.remove("show");
   $("entry").dataset.own = "";
   $("entry").classList.add("show");
   $("itemText").value = text;
   $("itemPrice").value = "";
-  $("itemPrice").placeholder = ask === "date" ? "date e.g. 25.08.2026" : each ? "£ price each" : "£ price (optional)";
+  $("itemPrice").placeholder = ask === "date" ? "date e.g. 25.08.2026" : each ? "£ price each" : "£ price";
   $("itemPrice").dataset.each = each || "";
   $("itemPrice").dataset.ask = ask;
-  (text ? $("itemPrice") : $("itemText")).focus();
+  (reasons ? r : text ? $("itemPrice") : $("itemText")).focus();
 }
 
 function back() {
@@ -339,7 +355,9 @@ function addLine() {
     const total = one * each;
     tail += " each, £" + (Number.isInteger(total) ? total : total.toFixed(2)) + " total";
   }
-  const line = tail ? text + " " + tail : text;
+  const reason = $("itemReason").classList.contains("show") ? $("itemReason").value : "";
+  const full = reason ? text + " " + reason : text;
+  const line = tail ? full + " " + tail : full;
   state.lines.push(line);
   if (state.edited) addToEdited(line);
   if ($("entry").dataset.own === "1") {
@@ -402,6 +420,13 @@ $("pad").addEventListener("keydown", e => {
   else if (state.cat !== null && k.length === 1 && KEYS.includes(k)) { choose(KEYS.indexOf(k)); e.preventDefault(); }
   else if (e.key === "0" || e.key === "Escape") { back(); e.preventDefault(); }
   else if (e.key === "Backspace") { if (state.lines.length) removeFromEdited(state.lines[state.lines.length - 1]); state.lines.pop(); update(); e.preventDefault(); }
+});
+// Reason drop-down: a number picks it, Enter moves on to the price
+$("itemReason").addEventListener("keydown", e => {
+  const r = $("itemReason");
+  if (/^[0-9]$/.test(e.key) && Number(e.key) < r.options.length) { r.selectedIndex = Number(e.key); $("itemPrice").focus(); e.preventDefault(); }
+  else if (e.key === "Enter") { $("itemPrice").focus(); e.preventDefault(); }
+  else if (e.key === "Escape") { back(); e.preventDefault(); }
 });
 // Keys in the entry boxes
 ["itemText", "itemPrice", "saveIt"].forEach(id => $(id).addEventListener("keydown", e => {
