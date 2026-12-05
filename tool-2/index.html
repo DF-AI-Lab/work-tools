@@ -141,6 +141,7 @@ body.prep #tabPrep { display: block; }
 .ptable select { font-weight: bold; cursor: pointer; }
 .ptable td select[data-f="status"], .ptable td select[data-f="auth"] { font-size: 13px; padding: 6px 4px; }
 .ptable th { font-size: 12px; }
+.ptable th.ph-h { line-height: 1.1; padding: 4px 6px; }
 .ptable td.car input, .ptable td.car select.p-loc { font-size: 14px; }
 .ptable .p-loc { font-size: 13px; }
 .ptable td select[data-f="status"], .ptable td select[data-f="auth"], .ptable .keybox select, .ptable select.p-loc { appearance: none; -webkit-appearance: none; }
@@ -180,8 +181,9 @@ select.st-parts { background: #7b3fe4; color: #fff; border-color: #7b3fe4; }
 .ptable tr.g-head td { cursor: pointer; font-weight: bold; font-size: 15px; padding: 9px 12px; background: #e3e8f0; user-select: none; }
 .ptable tr.g-head .arrow { display: inline-block; width: 20px; font-size: 12px; }
 .ptable tr.g-head .g-count { background: #1d2430; color: #fff; border-radius: 10px; padding: 1px 8px; font-size: 12px; margin-left: 6px; }
-.ptable tr.g-todo td { background: #fde8e6; color: #8f1d14; }
-.ptable tr.g-checked td { background: #e3f5ea; color: #13663a; }
+.ptable tr.g-todo td { background: #e3e8f0; color: #1d2430; }
+.ptable tr.g-checked td { background: #3b4657; color: #fff; }
+.ptable tr.g-checked .g-count { background: #fff; color: #1d2430; }
 .ptable tr.g-done td { background: #e6e9ee; color: #3b4657; }
 .ptable tr.g-head:hover td { filter: brightness(.97); }
 .ptable tr.g-site td { font-size: 12px; font-weight: bold; letter-spacing: 1px; padding: 4px 12px; color: #fff; }
@@ -189,6 +191,9 @@ select.st-parts { background: #7b3fe4; color: #fff; border-color: #7b3fe4; }
 .ptable tr.s-mg td { background: #8b1e2d; }
 .ptable tr.s-vx td { background: #1f5ad4; }
 .ptable tr.g-gap td { background: #f2f4f7; height: 16px; padding: 0; border: none; }
+.ptable tr.row-issue td, .ptable tr.row-issue td.car { background: #fdf0ef; }
+.ptable tr.row-ready td, .ptable tr.row-ready td.car { background: #e6f6ec; }
+.ptable tr.row-ready { box-shadow: inset 6px 0 0 #1f9d55; }
 .ptable tr.g-empty td { font-size: 13px; color: #8a94a6; padding: 8px 12px; }
 .ptable tr.g-head, .ptable tr.g-site, .ptable tr.g-empty, .ptable tr.g-gap { box-shadow: none; }
 .done.undo { border-color: #8a94a6; color: #5b6575; }
@@ -261,7 +266,7 @@ select.st-parts { background: #7b3fe4; color: #fff; border-color: #7b3fe4; }
   <table class="ptable">
     <thead><tr>
       <th class="car-h w-reg">Reg</th><th class="car-h w-key">Key</th><th class="car-h w-loc">Last seen</th><th class="car-h w-car">Car</th><th class="car-h last w-col">Colour</th>
-      <th class="col-st">Prep status</th><th>Notes</th><th class="w-ph">Parts</th><th class="col-au">Authorised</th><th class="w-rep">Report</th><th class="w-done">Done</th>
+      <th class="col-st">Prep status</th><th>Notes</th><th class="w-ph ph-h">Parts<br>here</th><th class="col-au">Authorised</th><th class="w-rep">Report</th><th class="w-done">Done</th>
     </tr></thead>
     <tbody id="prepBody"></tbody>
   </table>
@@ -923,7 +928,7 @@ function openInReport(i) {
   ($("mileage").value ? $("pad") : $("mileage")).focus();
 }
 function paintRow(tr, row) {
-  tr.className = row.status ? "st-" + stClass(row.status) : "";
+  tr.className = (row.status ? "st-" + stClass(row.status) : "") + (isIssue(row.status) ? " row-issue" : "") + (isReady(row) ? " row-ready" : "");
   const st = tr.querySelector('[data-f="status"]'), au = tr.querySelector('[data-f="auth"]'), ks = tr.querySelector('[data-f="keySite"]');
   st.className = row.status ? "st-" + stClass(row.status) : "";
   au.className = row.auth === "wait" ? "au-wait" : row.auth === "yes" ? "au-yes" : "";
@@ -936,7 +941,9 @@ const GROUPS = [
 ];
 let prepClosed; try { prepClosed = JSON.parse(store.get("prep_closed") || "null"); } catch (e) {}
 if (!prepClosed) prepClosed = { done: true };
-const STATUS_ORDER = { issue: 0, "": 1, parts: 0, checked: 1 };
+// Ready = checked off, parts here and authorised
+const isReady = r => !r.done && (r.status === "checked" || r.status === "parts") && r.partsHere && r.auth === "yes";
+const rank = r => isReady(r) ? 0 : isIssue(r.status) ? 2 : 1;
 function carRow(r, i) {
   const n = (byCar[regKey(r.reg)] || { lines: [] }).lines.length;
   return `<tr data-i="${i}">
@@ -965,19 +972,17 @@ function drawPrep() {
     html += `<tr class="g-head g-${g.id}" data-g="${g.id}"><td colspan="11"><span class="arrow">${closed ? "&#9654;" : "&#9660;"}</span>${g.name} <span class="g-count">${rows.length}</span></td></tr>`;
     if (closed) return;
     if (!rows.length) { html += `<tr class="g-empty"><td colspan="11">Nothing here.</td></tr>`; return; }
-    [["MG", "MG"], ["VX", "Vauxhall"]].forEach(([site, label]) => {
-      const list = rows.filter(([r]) => (r.keySite === "VX" ? "VX" : "MG") === site)
-        .sort((x, y) => (STATUS_ORDER[stClass(x[0].status)] ?? 1) - (STATUS_ORDER[stClass(y[0].status)] ?? 1));
-      if (!list.length) return;
-      html += list.map(([r, i]) => carRow(r, i)).join("");
-    });
+    // Order: ready cars top, issues bottom, then MG before Vauxhall
+    const site = r => r.keySite === "VX" ? 1 : 0;
+    const list = rows.slice().sort((x, y) => rank(x[0]) - rank(y[0]) || site(x[0]) - site(y[0]));
+    html += list.map(([r, i]) => carRow(r, i)).join("");
   });
   $("prepBody").innerHTML = html;
   $("prepBody").querySelectorAll("tr[data-i]").forEach(tr => paintRow(tr, prepRows[tr.dataset.i]));
 }
 // Status or site changed: the car moves to its new group
 $("prepBody").addEventListener("change", e => {
-  if (e.target.dataset.f === "status" || e.target.dataset.f === "keySite") drawPrep();
+  if (["status", "keySite", "auth"].includes(e.target.dataset.f)) drawPrep();
 });
 $("prepBody").addEventListener("input", e => {
   const f = e.target.dataset.f, tr = e.target.closest("tr");
@@ -992,7 +997,7 @@ $("prepBody").addEventListener("click", e => {
   if (head) { prepClosed[head.dataset.g] = !prepClosed[head.dataset.g]; store.set("prep_closed", JSON.stringify(prepClosed)); drawPrep(); return; }
   const btn = e.target.closest("button[data-act]"); if (!btn) return;
   const i = Number(btn.closest("tr").dataset.i), row = prepRows[i];
-  if (btn.dataset.act === "parts") { row.partsHere = !row.partsHere; btn.classList.toggle("on", row.partsHere); savePrep(); }
+  if (btn.dataset.act === "parts") { row.partsHere = !row.partsHere; savePrep(); drawPrep(); }
   if (btn.dataset.act === "done") { row.done = true; savePrep(); drawPrep(); }
   if (btn.dataset.act === "undo") { row.done = false; savePrep(); drawPrep(); }
   if (btn.dataset.act === "report") openInReport(i);
@@ -1003,7 +1008,7 @@ drawPrep();
 if (store.get("vrb_tab") === "prep") showTab(true);
 
 // When changing the app: bump APP_VERSION here AND in version.json (same folder).
-const APP_VERSION = "1.12";
+const APP_VERSION = "1.13";
 const APP_DATE = "5 Dec 2026";
 $("versionText").textContent = "Version " + APP_VERSION + " (" + APP_DATE + ")";
 // Once after an update: say so
