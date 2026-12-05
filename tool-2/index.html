@@ -42,7 +42,9 @@ input::placeholder { color: #9aa3b2; }
 .entry .price.date { flex: 0 0 240px; }
 .hint { font-size: 12px; color: #6b7587; margin-top: 8px; }
 .hint kbd { background: #eef1f5; border: 1px solid #c9d0db; border-radius: 3px; padding: 0 4px; }
-#preview { width: 100%; resize: vertical; font-family: inherit; color: inherit; font-size: 16px; line-height: 1.5; border: 1px solid #d8dee8; border-radius: 8px; padding: 14px; min-height: 360px; background: #fffef9; }
+#preview { width: 100%; resize: vertical; font-family: inherit; color: inherit; font-size: 16px; line-height: 1.5; border: 1px solid #d8dee8; border-radius: 8px; padding: 14px; min-height: 360px; height: calc(100vh - 250px); background: #fffef9; }
+.sig-note { font-size: 13px; color: #6b7587; margin: 10px 0 0; }
+.sig-note a { color: #2f6fed; font-weight: bold; }
 #preview:focus { outline: none; border-color: #2f6fed; }
 .edited { display: none; margin-top: 8px; padding: 8px 10px; background: #fff3d6; border-radius: 6px; font-size: 14px; align-items: center; justify-content: space-between; gap: 10px; }
 .edited.show { display: flex; }
@@ -163,9 +165,7 @@ body.open #shade { display: block; }
       <button id="copy"><span class="kbd-hint">Ctrl+C</span>Copy for email</button>
       <button id="clear">Start again</button>
     </div>
-    <div class="sig">Sign off
-      <textarea id="signature2" rows="5"></textarea>
-    </div>
+    <p class="sig-note">To change the sign off, open <a href="#" id="openSig">&#8942; Settings</a>, or just type in the preview above.</p>
   </section>
 </main>
 
@@ -280,7 +280,7 @@ const store = {
   get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
   set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} },
 };
-$("signature").value = $("signature2").value = store.get("vrb_sig") || SIG_DEFAULT;
+$("signature").value = store.get("vrb_sig") || SIG_DEFAULT;
 try { Object.assign(state, JSON.parse(store.get("vrb_draft")) || {}); state.cat = null; state.corner = null; } catch (e) {}
 if (state.reg) $("reg").value = state.reg;
 if (state.mileage) $("mileage").value = state.mileage;
@@ -598,12 +598,8 @@ $("itemReason").addEventListener("keydown", e => {
 $("reg").addEventListener("keydown", e => { if (e.key === "Enter") ($("mileage").value.trim() ? $("pad") : $("mileage")).focus(); });
 $("mileage").addEventListener("keydown", e => { if (e.key === "Enter") $("pad").focus(); });
 ["reg", "mileage"].forEach(id => $(id).addEventListener("input", update));
-// Two sign-off boxes (under the email and in settings) kept the same
-["signature", "signature2"].forEach(id => $(id).addEventListener("input", () => {
-  const v = $(id).value;
-  $("signature").value = v; $("signature2").value = v;
-  store.set("vrb_sig", v); update();
-}));
+// Sign off lives in settings
+$("signature").addEventListener("input", () => { store.set("vrb_sig", $("signature").value); update(); });
 
 function savedText() {
   return Object.keys(mine).filter(k => mine[k].length)
@@ -685,6 +681,7 @@ $("clearTyped").onclick = () => {
 const openDrawer = () => { document.body.classList.add("open"); $("closeBtn").focus(); };
 const closeDrawer = () => { document.body.classList.remove("open"); $("menuBtn").focus(); };
 $("menuBtn").onclick = openDrawer;
+$("openSig").onclick = e => { e.preventDefault(); openDrawer(); $("signature").scrollIntoView({ block: "center" }); $("signature").focus(); };
 $("closeBtn").onclick = closeDrawer;
 $("shade").onclick = closeDrawer;
 document.addEventListener("keydown", e => { if (e.key === "Escape" && document.body.classList.contains("open")) closeDrawer(); });
@@ -749,7 +746,7 @@ $("clear").onclick = () => {
 
 // ---- Version and update check ----
 // When changing the app: bump APP_VERSION here AND in version.json (same folder).
-const APP_VERSION = "1.5";
+const APP_VERSION = "1.6";
 const APP_DATE = "5 Dec 2026";
 $("versionText").textContent = "Version " + APP_VERSION + " (" + APP_DATE + ")";
 // Once after an update: say so
