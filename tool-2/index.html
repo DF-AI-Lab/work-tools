@@ -243,6 +243,11 @@ try { history = JSON.parse(store.get("vrb_history")) || []; } catch (e) {}
     delete obj["Tyres & wheels"]; store.set(key, JSON.stringify(obj));
   }
 });
+// "Cut to NSR tyre" is now covered by the tyre reason drop-down: remove it once
+if (!store.get("vrb_cut_removed")) {
+  if (mine["Tyres"]) mine["Tyres"] = mine["Tyres"].filter(t => t.toLowerCase() !== "cut to nsr tyre");
+  store.set("vrb_mine", JSON.stringify(mine)); store.set("vrb_cut_removed", "1");
+}
 function saveMine() { store.set("vrb_mine", JSON.stringify(mine)); drawSaved(); }
 
 // Keys for items: 1-8, then letters. 9 is always "type my own", 0 is back.
