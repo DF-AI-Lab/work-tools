@@ -122,7 +122,7 @@ body.open #shade { display: block; }
     <h2>Email preview <small style="font-weight:normal;color:#6b7587">(click in it to change anything)</small></h2>
     <textarea id="preview" rows="16" spellcheck="true"></textarea>
     <div class="edited" id="editedBar">
-      <span>Changed by hand. New items won't show until you rebuild.</span>
+      <span>Changed by hand. New items still get added. Rebuild undoes your changes.</span>
       <button id="rebuild">Rebuild</button>
     </div>
     <div class="actions">
@@ -306,7 +306,9 @@ function addLine() {
   if (!text) return;
   const extra = $("itemPrice").value.trim();
   const tail = $("itemPrice").dataset.ask === "date" ? extra : money(extra);
-  state.lines.push(tail ? text + " " + tail : text);
+  const line = tail ? text + " " + tail : text;
+  state.lines.push(line);
+  if (state.edited) addToEdited(line);
   if ($("entry").dataset.own === "1") {
     const name = state.cat === null ? "No category" : CATEGORIES[state.cat].name;
     typed[name] = typed[name] || [];
@@ -335,6 +337,11 @@ function update() {
   state.lines.forEach((l, i) => msg += (i + 1) + ". " + l + "\n");
   msg += "\n" + $("signature").value;
   if (!state.edited) $("preview").value = msg;
+  else {
+    // Keep the vehicle line up to date even after hand edits
+    const p = $("preview"), vline = msg.split("\n")[2];
+    p.value = p.value.replace(/^Vehicle .*$/m, vline);
+  }
 
   const ul = $("lines");
   ul.innerHTML = "";
@@ -343,7 +350,7 @@ function update() {
     li.textContent = (i + 1) + ". " + l;
     const x = document.createElement("button");
     x.textContent = "Remove";
-    x.onclick = () => { state.lines.splice(i, 1); update(); };
+    x.onclick = () => { removeFromEdited(state.lines[i]); state.lines.splice(i, 1); update(); };
     li.appendChild(x);
     ul.appendChild(li);
   });
@@ -358,7 +365,7 @@ $("pad").addEventListener("keydown", e => {
   else if (state.cat !== null && k === "9") { typeOwn(); e.preventDefault(); }
   else if (state.cat !== null && k.length === 1 && KEYS.includes(k)) { choose(KEYS.indexOf(k)); e.preventDefault(); }
   else if (e.key === "0" || e.key === "Escape") { back(); e.preventDefault(); }
-  else if (e.key === "Backspace") { state.lines.pop(); update(); e.preventDefault(); }
+  else if (e.key === "Backspace") { if (state.lines.length) removeFromEdited(state.lines[state.lines.length - 1]); state.lines.pop(); update(); e.preventDefault(); }
 });
 // Keys in the entry boxes
 ["itemText", "itemPrice", "saveIt"].forEach(id => $(id).addEventListener("keydown", e => {
@@ -474,7 +481,32 @@ $("copyLink").onclick = () => copyText("https://df-ai-lab.github.io/work-tools/"
 $("copySaved").onclick = () => copyText(savedText() || "No saved items", $("copySaved"), "Copy saved list");
 
 $("copy").onclick = () => { update(); const t = $("preview").value; remember(t); copyText(t, $("copy"), "Copy for email"); };
-// Hand edits to the email
+// Hand edits to the email: new items still drop straight in
+function renumber(t) {
+  let n = 0;
+  return t.replace(/^\d+\. /gm, () => (++n) + ". ");
+}
+function addToEdited(line) {
+  const p = $("preview"), t = p.value;
+  const all = [...t.matchAll(/^\d+\. .*$/gm)];
+  if (all.length) {
+    const last = all[all.length - 1], at = last.index + last[0].length;
+    p.value = renumber(t.slice(0, at) + "\n0. " + line + t.slice(at));
+  } else {
+    const m = t.match(/requires the following[^\n]*\n\n?/);
+    if (m) { const at = m.index + m[0].length; p.value = t.slice(0, at) + "1. " + line + "\n" + t.slice(at); }
+    else p.value = t + "\n1. " + line;
+  }
+}
+function removeFromEdited(line) {
+  if (!state.edited || !line) return;
+  const p = $("preview"), lines = p.value.split("\n");
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (/^\d+\. /.test(lines[i]) && lines[i].replace(/^\d+\. /, "") === line) {
+      lines.splice(i, 1); p.value = renumber(lines.join("\n")); return;
+    }
+  }
+}
 $("preview").addEventListener("input", () => { state.edited = true; $("editedBar").classList.add("show"); });
 function rebuild() { state.edited = false; $("editedBar").classList.remove("show"); update(); }
 $("rebuild").onclick = rebuild;
