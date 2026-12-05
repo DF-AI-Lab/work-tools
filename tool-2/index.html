@@ -113,20 +113,60 @@ body.open #shade { display: block; }
 .share img { display: block; margin: 6px auto; border: 1px solid #e3e7ee; border-radius: 8px; image-rendering: pixelated; }
 .share-link { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: bold; font-size: 15px; }
 .tag { font-size: 11px; background: #fff3d6; color: #8a6100; border-radius: 4px; padding: 1px 6px; margin-left: 6px; }
+/* Tabs */
+.tabs { display: flex; gap: 6px; }
+.tab { background: transparent; color: #b8c0cc; border: 2px solid #3b4657; border-radius: 8px; padding: 7px 14px; font-size: 17px; font-weight: bold; cursor: pointer; }
+.tab:hover { color: #fff; }
+.tab.on { background: #fff; color: #1d2430; border-color: #fff; }
+body.prep #tabReport { display: none; }
+#tabPrep { display: none; padding: 20px; max-width: 1500px; margin: 0 auto; }
+body.prep #tabPrep { display: block; }
+/* Prep tracker */
+.prep-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.prep-head h2 { margin: 0; }
+.mock { font-size: 13px; color: #8a6100; background: #fff3d6; border-radius: 5px; padding: 3px 8px; }
+.ptable { width: 100%; border-collapse: separate; border-spacing: 0; background: #fff; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+.ptable th { background: #3b4657; color: #fff; font-size: 13px; text-align: left; padding: 9px 8px; white-space: nowrap; }
+.ptable th.car-h { background: #1d2430; }
+.ptable td { border-bottom: 1px solid #eef1f5; padding: 5px 6px; vertical-align: middle; }
+.ptable tr:last-child td { border-bottom: none; }
+.ptable td.car { background: #f4f6f9; }
+.ptable td.car.last { border-right: 3px solid #c9d0db; }
+.ptable th.car-h.last { border-right: 3px solid #c9d0db; }
+.ptable input, .ptable select { margin: 0; font-size: 15px; padding: 6px 8px; border: 1px solid #d8dee8; border-radius: 6px; width: 100%; }
+.ptable td.car input { background: transparent; border-color: transparent; }
+.ptable td.car input:hover, .ptable td.car input:focus { background: #fff; border-color: #c9d0db; }
+.ptable .p-reg { font-weight: bold; letter-spacing: 1px; text-transform: uppercase; }
+.ptable .p-key { text-align: center; }
+.ptable select { font-weight: bold; cursor: pointer; }
+.ptable tr { box-shadow: inset 6px 0 0 #d8dee8; }
+.ptable tr.st-checked { box-shadow: inset 6px 0 0 #1f9d55; }
+.ptable tr.st-issue { box-shadow: inset 6px 0 0 #d93025; }
+select.st-checked, select.au-yes { background: #1f9d55; color: #fff; border-color: #1f9d55; }
+select.st-issue { background: #d93025; color: #fff; border-color: #d93025; }
+select.au-wait { background: #f5b301; color: #1d2430; border-color: #f5b301; }
+select option { background: #fff; color: #1d2430; }
+.ptable { table-layout: fixed; }
+.w-reg { width: 120px; } .w-key { width: 72px; } .w-loc { width: 120px; } .w-car { width: 150px; } .w-col { width: 95px; }
+.col-st { width: 135px; } .col-au { width: 225px; }
+.prep-foot { margin-top: 10px; font-size: 13px; color: #6b7587; }
 @media (prefers-reduced-motion: reduce) { #drawer { transition: none; } }
 @media (max-width: 850px) { main { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
 <header>
-  <h1>Vehicle Report Builder</h1>
+  <div class="tabs">
+    <button class="tab on" id="tabBtnReport">Vehicle Report Builder</button>
+    <button class="tab" id="tabBtnPrep">Prep Tracker</button>
+  </div>
   <div class="hdr-r">
     <a href="../tool-1/job-sheet.pdf" target="_blank">Print job sheet (PDF)</a>
     <button id="menuBtn" title="Settings and history" aria-label="Settings and history">&#8942;</button>
   </div>
 </header>
 
-<main>
+<main id="tabReport">
   <section class="card">
     <div class="top">
       <label>REG <input id="reg" placeholder="YP18 ZRC" autocomplete="off"></label>
@@ -168,6 +208,18 @@ body.open #shade { display: block; }
     <p class="sig-note">To change the sign off, open <a href="#" id="openSig">&#8942; Settings</a>, or just type in the preview above.</p>
   </section>
 </main>
+
+<section id="tabPrep">
+  <div class="prep-head"><h2>Prep tracker</h2><span class="mock">Mock-up: made-up cars, saved on this computer only</span></div>
+  <table class="ptable">
+    <thead><tr>
+      <th class="car-h w-reg">Reg</th><th class="car-h w-key">Key no.</th><th class="car-h w-loc">Location</th><th class="car-h w-car">Car</th><th class="car-h last w-col">Colour</th>
+      <th class="col-st">Prep status</th><th>Notes</th><th>Parts</th><th class="col-au">Authorised</th>
+    </tr></thead>
+    <tbody id="prepBody"></tbody>
+  </table>
+  <p class="prep-foot">Click any box to change it. Changes save as you type.</p>
+</section>
 
 <div id="shade"></div>
 <aside id="drawer" aria-label="Settings and history">
@@ -516,7 +568,7 @@ function goHome() {
   state.cat = null; state.corner = null; state.reasonFor = null; drawPad(); $("pad").focus();
 }
 $("home").onclick = goHome;
-document.addEventListener("keydown", e => { if (e.key === "Home" && e.target.id !== "preview" && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) { goHome(); e.preventDefault(); } });
+document.addEventListener("keydown", e => { if (e.key === "Home" && !document.body.classList.contains("prep") && e.target.id !== "preview" && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) { goHome(); e.preventDefault(); } });
 // Keys on the pad
 function padKey(e) {
   const k = e.key.toLowerCase();
@@ -535,7 +587,7 @@ function padKey(e) {
 $("pad").addEventListener("keydown", padKey);
 // Numbers mode: keys work even when the pad isn't selected (not while typing in a box)
 document.addEventListener("keydown", e => {
-  if (!state.num || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!state.num || e.ctrlKey || e.metaKey || e.altKey || document.body.classList.contains("prep")) return;
   const t = e.target;
   if (t === $("pad") || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
   if (t.tagName === "BUTTON" && (e.key === "Enter" || e.key === " ")) return;
@@ -561,7 +613,7 @@ $("numMode").onclick = () => {
 };
 // Numbers mode: Ctrl+C copies the email (unless some text is highlighted)
 document.addEventListener("keydown", e => {
-  if (!state.num || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "c") return;
+  if (!state.num || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "c" || document.body.classList.contains("prep")) return;
   const a = document.activeElement;
   const boxSel = a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.selectionStart !== a.selectionEnd;
   if (boxSel || String(window.getSelection())) return;
@@ -745,8 +797,73 @@ $("clear").onclick = () => {
 };
 
 // ---- Version and update check ----
+// ---------- Tabs ----------
+function showTab(prep) {
+  document.body.classList.toggle("prep", prep);
+  $("tabBtnPrep").classList.toggle("on", prep);
+  $("tabBtnReport").classList.toggle("on", !prep);
+  store.set("vrb_tab", prep ? "prep" : "");
+  if (!prep) $("pad").focus();
+}
+$("tabBtnReport").onclick = () => showTab(false);
+$("tabBtnPrep").onclick = () => showTab(true);
+
+// ---------- Prep tracker (mock) ----------
+const PREP_DEMO = [
+  ["KN19 VXA", "12", "Front line", "Ford Focus", "Blue"],
+  ["LD68 PTR", "7", "Workshop", "VW Golf", "Silver"],
+  ["YT20 HBG", "23", "Back yard", "Vauxhall Corsa", "White"],
+  ["MA17 KZE", "4", "Valet bay", "Nissan Qashqai", "Black"],
+  ["BX21 LNO", "31", "Front line", "Toyota Yaris", "Red"],
+  ["WR66 DFJ", "18", "Body shop", "BMW 1 Series", "Grey"],
+  ["SF70 UCM", "9", "Workshop", "Kia Sportage", "Blue"],
+  ["GN18 OYW", "15", "Back yard", "Audi A3", "Black"],
+  ["PE67 RKS", "27", "MOT bay", "Fiat 500", "White"],
+  ["CV22 XAT", "3", "Front line", "Hyundai i20", "Orange"]
+];
+const PREP_FIELDS = ["reg", "key", "loc", "car", "colour", "status", "notes", "parts", "auth"];
+let prepRows;
+try { prepRows = JSON.parse(store.get("prep_rows") || "null"); } catch (e) { prepRows = null; }
+if (!Array.isArray(prepRows)) prepRows = PREP_DEMO.map(r => ({ reg: r[0], key: r[1], loc: r[2], car: r[3], colour: r[4], status: "", notes: "", parts: "", auth: "" }));
+const savePrep = () => store.set("prep_rows", JSON.stringify(prepRows));
+const STATUS_OPTS = [["", "— pick —"], ["checked", "Checked"], ["issue", "Issue"]];
+const AUTH_OPTS = [["", "— pick —"], ["wait", "Waiting authorisation"], ["yes", "Authorised"]];
+function prepSelect(opts, val, field) {
+  return `<select data-f="${field}">` + opts.map(([v, t]) => `<option value="${v}"${v === val ? " selected" : ""}>${t}</option>`).join("") + "</select>";
+}
+function paintRow(tr, row) {
+  tr.className = row.status ? "st-" + row.status : "";
+  const st = tr.querySelector('[data-f="status"]'), au = tr.querySelector('[data-f="auth"]');
+  st.className = row.status ? "st-" + row.status : "";
+  au.className = row.auth === "wait" ? "au-wait" : row.auth === "yes" ? "au-yes" : "";
+}
+function drawPrep() {
+  const esc = v => String(v).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  $("prepBody").innerHTML = prepRows.map((r, i) => `<tr data-i="${i}">
+    <td class="car"><input class="p-reg" data-f="reg" value="${esc(r.reg)}"></td>
+    <td class="car"><input class="p-key" data-f="key" value="${esc(r.key)}"></td>
+    <td class="car"><input data-f="loc" value="${esc(r.loc)}"></td>
+    <td class="car"><input data-f="car" value="${esc(r.car)}"></td>
+    <td class="car last"><input data-f="colour" value="${esc(r.colour)}"></td>
+    <td>${prepSelect(STATUS_OPTS, r.status, "status")}</td>
+    <td><input data-f="notes" value="${esc(r.notes)}" placeholder="Notes"></td>
+    <td><input data-f="parts" value="${esc(r.parts)}" placeholder="Parts needed"></td>
+    <td>${prepSelect(AUTH_OPTS, r.auth, "auth")}</td>
+  </tr>`).join("");
+  $("prepBody").querySelectorAll("tr").forEach(tr => paintRow(tr, prepRows[tr.dataset.i]));
+}
+$("prepBody").addEventListener("input", e => {
+  const f = e.target.dataset.f, tr = e.target.closest("tr");
+  if (!f || !tr) return;
+  const row = prepRows[tr.dataset.i];
+  row[f] = e.target.value;
+  paintRow(tr, row); savePrep();
+});
+drawPrep();
+if (store.get("vrb_tab") === "prep") showTab(true);
+
 // When changing the app: bump APP_VERSION here AND in version.json (same folder).
-const APP_VERSION = "1.6";
+const APP_VERSION = "1.7";
 const APP_DATE = "5 Dec 2026";
 $("versionText").textContent = "Version " + APP_VERSION + " (" + APP_DATE + ")";
 // Once after an update: say so
