@@ -150,7 +150,8 @@ body.prep #tabPrep { display: block; }
 .ptable tr { box-shadow: inset 6px 0 0 #d8dee8; }
 .ptable tr.st-checked { box-shadow: inset 6px 0 0 #1f9d55; }
 .ptable tr.st-issue { box-shadow: inset 6px 0 0 #d93025; }
-select.st-checked, select.au-yes { background: #1f9d55; color: #fff; border-color: #1f9d55; }
+select.au-yes { background: #1f9d55; color: #fff; border-color: #1f9d55; }
+.ptable select.st-checked { background: #fff; color: #13663a; border: 2px dashed #1f9d55; }
 select.st-issue { background: #d93025; color: #fff; border-color: #d93025; }
 select.au-wait { background: #f5b301; color: #1d2430; border-color: #f5b301; }
 select option { background: #fff; color: #1d2430; }
@@ -164,9 +165,9 @@ select option { background: #fff; color: #1d2430; }
 .ptable .keybox input { text-transform: uppercase; font-weight: bold; text-align: center; }
 .ptable td.car select.p-loc { font-weight: normal; background: transparent; border-color: transparent; padding: 6px 4px; }
 .ptable td.car select.p-loc:hover, .ptable td.car select.p-loc:focus { background: #fff; border-color: #c9d0db; }
-select.st-avail { background: #0f7a43; color: #fff; border-color: #0f7a43; }
-select.st-parts { background: #7b3fe4; color: #fff; border-color: #7b3fe4; }
-.ptable tr.st-parts { box-shadow: inset 6px 0 0 #7b3fe4; }
+.ptable select.st-avail { background: #fff; color: #13663a; border: 2px solid #1f9d55; }
+select.st-parts { background: #f5b301; color: #1d2430; border-color: #f5b301; }
+.ptable tr.st-parts { box-shadow: inset 6px 0 0 #f5b301; }
 .ph { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 32px; border: 2px solid #c9d0db; border-radius: 6px; cursor: pointer; font-size: 20px; color: transparent; background: #fff; }
 .ph.on { background: #1f9d55; border-color: #1f9d55; color: #fff; }
 .rep { border: none; background: #2f6fed; color: #fff; border-radius: 6px; padding: 7px 8px; font-weight: bold; cursor: pointer; width: 100%; font-size: 14px; white-space: nowrap; }
@@ -873,7 +874,7 @@ const PREP_DEMO = [
   ["PE67 RKS", "MG", "27", "MG-MAIN", "MG3", "White", "checked", "", false, "", true],
   ["LD68 PTR", "VX", "7B", "VX-FRONT", "Vauxhall Astra", "Silver", "avail", "Wiper blades, NSF tyre", true, "yes", false],
   ["YT20 HBG", "VX", "23", "VX-COMP", "Vauxhall Corsa", "White", "issue-boxed", "Behind the transporter", false, "", false],
-  ["WR66 DFJ", "VX", "18", "VX-SIDE", "Vauxhall Mokka", "Grey", "checked", "", false, "wait", false],
+  ["WR66 DFJ", "VX", "18", "VX-SIDE", "Vauxhall Mokka", "Grey", "issue-car", "Not where it was left", false, "wait", false, "checked"],
   ["GN18 OYW", "VX", "15C", "VX-PITCH", "Vauxhall Grandland", "Black", "issue-battery", "Jump pack on charge", false, "", false],
   ["CV22 XAT", "VX", "3", "VX-COMP", "Vauxhall Crossland", "Orange", "checked", "", false, "", true]
 ];
@@ -883,13 +884,13 @@ const LOCATIONS = [
 ];
 let prepRows;
 try { prepRows = JSON.parse(store.get("prep_rows") || "null"); } catch (e) { prepRows = null; }
-const PREP_DEMO_VER = "4"; // bump to reload the example cars
+const PREP_DEMO_VER = "5"; // bump to reload the example cars
 if (!Array.isArray(prepRows) || store.get("prep_demo") !== PREP_DEMO_VER) {
-  prepRows = PREP_DEMO.map(r => ({ reg: r[0], keySite: r[1], keyNo: r[2], loc: r[3], car: r[4], colour: r[5], status: r[6], notes: r[7], partsHere: r[8], auth: r[9], done: r[10] }));
+  prepRows = PREP_DEMO.map(r => ({ reg: r[0], keySite: r[1], keyNo: r[2], loc: r[3], car: r[4], colour: r[5], status: r[6], notes: r[7], partsHere: r[8], auth: r[9], done: r[10], stage: r[11] }));
   store.set("prep_demo", PREP_DEMO_VER);
 }
 const savePrep = () => store.set("prep_rows", JSON.stringify(prepRows));
-const STATUS_OPTS = [["", "Start of prep"], ["checked", "Checked"], ["parts", "Awaiting parts"], ["avail", "Parts available"]];
+const STATUS_OPTS = [["", "Start of prep"], ["checked", "Checked"], ["parts", "Awaiting parts"], ["avail", "Parts here"]];
 // Issues = something stopping us getting to the car
 const ISSUE_OPTS = [["issue-car", "Can't find car"], ["issue-keys", "Can't find keys"], ["issue-boxed", "Boxed in"], ["issue-battery", "Flat battery"], ["issue", "Other issue"]];
 const isIssue = st => String(st || "").startsWith("issue");
@@ -937,15 +938,20 @@ function paintRow(tr, row) {
   ks.className = row.keySite === "VX" ? "k-vx" : "k-mg";
 }
 const GROUPS = [
-  { id: "todo", name: "To do &amp; issues", test: r => !r.done && (r.status === "" || isIssue(r.status)) },
-  { id: "checked", name: "Checked", test: r => !r.done && ["checked", "parts", "avail"].includes(r.status) },
+  { id: "todo", name: "To do", test: r => !r.done && stageOf(r) === "todo" },
+  { id: "checked", name: "Checked", test: r => !r.done && stageOf(r) === "checked" },
   { id: "done", name: "Completed", test: r => r.done }
 ];
 let prepClosed; try { prepClosed = JSON.parse(store.get("prep_closed") || "null"); } catch (e) {}
 if (!prepClosed) prepClosed = { done: true };
 // Ready = checked off, parts here and authorised
-const isReady = r => !r.done && ["checked", "parts", "avail"].includes(r.status) && r.partsHere && r.auth === "yes";
-const rank = r => isReady(r) ? 0 : isIssue(r.status) ? 2 : 1;
+// Which section a car sits in. Once checked it stays in Checked, even if an issue comes up.
+const CHECKED_ST = ["checked", "parts", "avail"];
+const stageOf = r => r.stage || (CHECKED_ST.includes(r.status) ? "checked" : "todo");
+prepRows.forEach(r => { r.stage = stageOf(r); }); // fix each car's section now, so a later issue keeps it there
+const isReady = r => !r.done && CHECKED_ST.includes(r.status) && r.partsHere && r.auth === "yes";
+// Order in a section: issues top, then ready cars, then the rest
+const rank = r => isIssue(r.status) ? 0 : isReady(r) ? 1 : 2;
 function carRow(r, i) {
   const n = (byCar[regKey(r.reg)] || { lines: [] }).lines.length;
   return `<tr data-i="${i}">
@@ -986,7 +992,11 @@ function drawPrep() {
 $("prepBody").addEventListener("change", e => {
   if (e.target.dataset.f === "status") {
     const row = prepRows[e.target.closest("tr").dataset.i];
-    if (row.status === "avail" && !row.partsHere) { row.partsHere = true; savePrep(); }
+    if (row.status === "avail" && !row.partsHere) row.partsHere = true;
+    if (CHECKED_ST.includes(row.status)) row.stage = "checked";
+    else if (row.status === "") row.stage = "todo";
+    else row.stage = stageOf(row); // an issue keeps the car where it is
+    savePrep();
   }
   if (["status", "keySite", "auth"].includes(e.target.dataset.f)) drawPrep();
 });
@@ -1020,7 +1030,7 @@ drawPrep();
 if (store.get("vrb_tab") === "prep") showTab(true);
 
 // When changing the app: bump APP_VERSION here AND in version.json (same folder).
-const APP_VERSION = "1.14";
+const APP_VERSION = "1.15";
 const APP_DATE = "5 Dec 2026";
 $("versionText").textContent = "Version " + APP_VERSION + " (" + APP_DATE + ")";
 // Once after an update: say so
