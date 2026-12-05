@@ -147,8 +147,31 @@ select.st-issue { background: #d93025; color: #fff; border-color: #d93025; }
 select.au-wait { background: #f5b301; color: #1d2430; border-color: #f5b301; }
 select option { background: #fff; color: #1d2430; }
 .ptable { table-layout: fixed; }
-.w-reg { width: 120px; } .w-key { width: 72px; } .w-loc { width: 120px; } .w-car { width: 150px; } .w-col { width: 95px; }
-.col-st { width: 135px; } .col-au { width: 225px; }
+.w-reg { width: 115px; } .w-key { width: 122px; } .w-loc { width: 165px; } .w-car { width: 150px; } .w-col { width: 85px; }
+.col-st { width: 150px; } .w-ph { width: 78px; text-align: center; } .col-au { width: 195px; } .w-rep { width: 92px; } .w-done { width: 60px; text-align: center; }
+.keybox { display: flex; gap: 4px; }
+.ptable .keybox select { width: 56px; padding: 6px 2px; font-size: 14px; flex: none; }
+.ptable select.k-mg { background: #8b1e2d; color: #fff; border-color: #8b1e2d; }
+.ptable select.k-vx { background: #1f5ad4; color: #fff; border-color: #1f5ad4; }
+.ptable .keybox input { text-transform: uppercase; font-weight: bold; text-align: center; }
+.ptable td.car select.p-loc { font-weight: normal; background: transparent; border-color: transparent; padding: 6px 4px; }
+.ptable td.car select.p-loc:hover, .ptable td.car select.p-loc:focus { background: #fff; border-color: #c9d0db; }
+select.st-parts { background: #7b3fe4; color: #fff; border-color: #7b3fe4; }
+.ptable tr.st-parts { box-shadow: inset 6px 0 0 #7b3fe4; }
+.ph { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 32px; border: 2px solid #c9d0db; border-radius: 6px; cursor: pointer; font-size: 20px; color: transparent; background: #fff; }
+.ph.on { background: #1f9d55; border-color: #1f9d55; color: #fff; }
+.rep { border: none; background: #2f6fed; color: #fff; border-radius: 6px; padding: 7px 8px; font-weight: bold; cursor: pointer; width: 100%; font-size: 14px; white-space: nowrap; }
+.rep:hover { background: #1f5ad4; }
+.done { border: 2px solid #1f9d55; background: #fff; color: #1f9d55; border-radius: 6px; width: 44px; height: 32px; font-size: 18px; font-weight: bold; cursor: pointer; }
+.done:hover { background: #1f9d55; color: #fff; }
+.completed { margin-top: 14px; background: #fff; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+.completed summary { padding: 10px 14px; font-weight: bold; cursor: pointer; }
+.completed ul { list-style: none; margin: 0; padding: 0 14px 10px; }
+.completed li { display: flex; gap: 14px; align-items: center; padding: 6px 0; border-top: 1px solid #eef1f5; font-size: 14px; }
+.completed li b { letter-spacing: 1px; min-width: 90px; }
+.completed li button { margin-left: auto; border: none; background: #e6e9ee; border-radius: 5px; padding: 4px 10px; cursor: pointer; font-weight: bold; }
+.from-prep { display: none; font-size: 13px; background: #e9effb; color: #1d2430; border-radius: 6px; padding: 6px 10px; margin-bottom: 10px; }
+.from-prep.show { display: block; }
 .prep-foot { margin-top: 10px; font-size: 13px; color: #6b7587; }
 @media (prefers-reduced-motion: reduce) { #drawer { transition: none; } }
 @media (max-width: 850px) { main { grid-template-columns: 1fr; } }
@@ -168,6 +191,7 @@ select option { background: #fff; color: #1d2430; }
 
 <main id="tabReport">
   <section class="card">
+    <div class="from-prep" id="fromPrep"></div>
     <div class="top">
       <label>REG <input id="reg" placeholder="YP18 ZRC" autocomplete="off"></label>
       <label>MILEAGE <input id="mileage" placeholder="45000" inputmode="numeric" autocomplete="off"></label>
@@ -213,12 +237,13 @@ select option { background: #fff; color: #1d2430; }
   <div class="prep-head"><h2>Prep tracker</h2><span class="mock">Mock-up: made-up cars, saved on this computer only</span></div>
   <table class="ptable">
     <thead><tr>
-      <th class="car-h w-reg">Reg</th><th class="car-h w-key">Key no.</th><th class="car-h w-loc">Location</th><th class="car-h w-car">Car</th><th class="car-h last w-col">Colour</th>
-      <th class="col-st">Prep status</th><th>Notes</th><th>Parts</th><th class="col-au">Authorised</th>
+      <th class="car-h w-reg">Reg</th><th class="car-h w-key">Key</th><th class="car-h w-loc">Last seen</th><th class="car-h w-car">Car</th><th class="car-h last w-col">Colour</th>
+      <th class="col-st">Prep status</th><th>Notes</th><th class="w-ph">Parts here</th><th class="col-au">Authorised</th><th class="w-rep">Report</th><th class="w-done">Done</th>
     </tr></thead>
     <tbody id="prepBody"></tbody>
   </table>
-  <p class="prep-foot">Click any box to change it. Changes save as you type.</p>
+  <details class="completed" id="doneBox"><summary id="doneSum">Completed (0)</summary><ul id="doneList"></ul></details>
+  <p class="prep-foot">Click any box to change it. Changes save as you type. <b>Report</b> opens the car in the Vehicle Report Builder; its items stay saved with that car.</p>
 </section>
 
 <div id="shade"></div>
@@ -559,6 +584,7 @@ function update() {
     ul.appendChild(li);
   });
   store.set("vrb_draft", JSON.stringify({ reg: state.reg, mileage: state.mileage, lines: state.lines }));
+  try { saveForCar(); } catch (e) {}
   return msg;
 }
 
@@ -803,67 +829,122 @@ function showTab(prep) {
   $("tabBtnPrep").classList.toggle("on", prep);
   $("tabBtnReport").classList.toggle("on", !prep);
   store.set("vrb_tab", prep ? "prep" : "");
-  if (!prep) $("pad").focus();
+  if (prep) { clearTimeout(drawTimer); drawPrep(); } else $("pad").focus();
 }
 $("tabBtnReport").onclick = () => showTab(false);
 $("tabBtnPrep").onclick = () => showTab(true);
 
 // ---------- Prep tracker (mock) ----------
 const PREP_DEMO = [
-  ["KN19 VXA", "12", "Front line", "Ford Focus", "Blue"],
-  ["LD68 PTR", "7", "Workshop", "VW Golf", "Silver"],
-  ["YT20 HBG", "23", "Back yard", "Vauxhall Corsa", "White"],
-  ["MA17 KZE", "4", "Valet bay", "Nissan Qashqai", "Black"],
-  ["BX21 LNO", "31", "Front line", "Toyota Yaris", "Red"],
-  ["WR66 DFJ", "18", "Body shop", "BMW 1 Series", "Grey"],
-  ["SF70 UCM", "9", "Workshop", "Kia Sportage", "Blue"],
-  ["GN18 OYW", "15", "Back yard", "Audi A3", "Black"],
-  ["PE67 RKS", "27", "MOT bay", "Fiat 500", "White"],
-  ["CV22 XAT", "3", "Front line", "Hyundai i20", "Orange"]
+  ["KN19 VXA", "MG", "12", "MG-FENCE", "MG HS", "Blue"],
+  ["LD68 PTR", "VX", "7B", "VX-FRONT", "Vauxhall Astra", "Silver"],
+  ["YT20 HBG", "VX", "23", "VX-COMP", "Vauxhall Corsa", "White"],
+  ["MA17 KZE", "MG", "4A", "MG-PITCH", "MG ZS", "Black"],
+  ["BX21 LNO", "MG", "31", "MG-FENCE", "MG4", "Red"],
+  ["WR66 DFJ", "VX", "18", "VX-SIDE", "Vauxhall Mokka", "Grey"],
+  ["SF70 UCM", "MG", "9", "MG-COMP", "MG5", "Blue"],
+  ["GN18 OYW", "VX", "15C", "VX-PITCH", "Vauxhall Grandland", "Black"],
+  ["PE67 RKS", "MG", "27", "MG-MAIN", "MG3", "White"],
+  ["CV22 XAT", "VX", "3", "VX-COMP", "Vauxhall Crossland", "Orange"]
 ];
-const PREP_FIELDS = ["reg", "key", "loc", "car", "colour", "status", "notes", "parts", "auth"];
+const LOCATIONS = [
+  ["MG", [["MG-MAIN", "Main car park"], ["MG-PITCH", "Pitch"], ["MG-COMP", "Compound"], ["MG-FENCE", "Back fence"]]],
+  ["VX", [["VX-COMP", "Main compound"], ["VX-FRONT", "Front car park"], ["VX-PITCH", "Pitch"], ["VX-SIDE", "Side car park"]]]
+];
 let prepRows;
 try { prepRows = JSON.parse(store.get("prep_rows") || "null"); } catch (e) { prepRows = null; }
-if (!Array.isArray(prepRows)) prepRows = PREP_DEMO.map(r => ({ reg: r[0], key: r[1], loc: r[2], car: r[3], colour: r[4], status: "", notes: "", parts: "", auth: "" }));
+if (!Array.isArray(prepRows) || (prepRows[0] && !("keySite" in prepRows[0])))
+  prepRows = PREP_DEMO.map(r => ({ reg: r[0], keySite: r[1], keyNo: r[2], loc: r[3], car: r[4], colour: r[5], status: "", notes: "", partsHere: false, auth: "", done: false }));
 const savePrep = () => store.set("prep_rows", JSON.stringify(prepRows));
-const STATUS_OPTS = [["", "— pick —"], ["checked", "Checked"], ["issue", "Issue"]];
+const STATUS_OPTS = [["", "— pick —"], ["checked", "Checked"], ["parts", "Awaiting parts"], ["issue", "Issue"]];
 const AUTH_OPTS = [["", "— pick —"], ["wait", "Waiting authorisation"], ["yes", "Authorised"]];
+const escH = v => String(v).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 function prepSelect(opts, val, field) {
   return `<select data-f="${field}">` + opts.map(([v, t]) => `<option value="${v}"${v === val ? " selected" : ""}>${t}</option>`).join("") + "</select>";
 }
+function locSelect(val) {
+  return `<select class="p-loc" data-f="loc"><option value="">—</option>` + LOCATIONS.map(([site, list]) =>
+    `<optgroup label="${site === "MG" ? "MG" : "Vauxhall"}">` + list.map(([v, t]) => `<option value="${v}"${v === val ? " selected" : ""}>${site} · ${t}</option>`).join("") + "</optgroup>").join("") + "</select>";
+}
+// Report items saved per car: { "KN19VXA": { mileage, lines } }
+const regKey = r => String(r || "").toUpperCase().replace(/\s+/g, "");
+let byCar; try { byCar = JSON.parse(store.get("vrb_bycar") || "{}") || {}; } catch (e) { byCar = {}; }
+function saveForCar() {
+  const k = regKey(state.reg);
+  if (!k || !prepRows.some(r => regKey(r.reg) === k)) return; // only cars on the tracker
+  byCar[k] = { mileage: state.mileage, lines: state.lines.slice() };
+  store.set("vrb_bycar", JSON.stringify(byCar));
+  if (document.body.classList.contains("prep")) return;
+  drawPrepSoon();
+}
+let drawTimer; function drawPrepSoon() { clearTimeout(drawTimer); drawTimer = setTimeout(drawPrep, 200); }
+function openInReport(i) {
+  const r = prepRows[i], saved = byCar[regKey(r.reg)] || { mileage: "", lines: [] };
+  $("reg").value = r.reg.toUpperCase(); $("mileage").value = saved.mileage || "";
+  state.lines = (saved.lines || []).slice();
+  state.edited = false; $("editedBar").classList.remove("show");
+  $("fromPrep").innerHTML = `From Prep Tracker: <b>${escH(r.reg.toUpperCase())}</b> · ${escH(r.car)} · ${escH(r.colour)}${r.notes ? " · Notes: " + escH(r.notes) : ""}`;
+  $("fromPrep").classList.add("show");
+  showTab(false); update(); back();
+  ($("mileage").value ? $("pad") : $("mileage")).focus();
+}
 function paintRow(tr, row) {
   tr.className = row.status ? "st-" + row.status : "";
-  const st = tr.querySelector('[data-f="status"]'), au = tr.querySelector('[data-f="auth"]');
+  const st = tr.querySelector('[data-f="status"]'), au = tr.querySelector('[data-f="auth"]'), ks = tr.querySelector('[data-f="keySite"]');
   st.className = row.status ? "st-" + row.status : "";
   au.className = row.auth === "wait" ? "au-wait" : row.auth === "yes" ? "au-yes" : "";
+  ks.className = row.keySite === "VX" ? "k-vx" : "k-mg";
 }
 function drawPrep() {
-  const esc = v => String(v).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-  $("prepBody").innerHTML = prepRows.map((r, i) => `<tr data-i="${i}">
-    <td class="car"><input class="p-reg" data-f="reg" value="${esc(r.reg)}"></td>
-    <td class="car"><input class="p-key" data-f="key" value="${esc(r.key)}"></td>
-    <td class="car"><input data-f="loc" value="${esc(r.loc)}"></td>
-    <td class="car"><input data-f="car" value="${esc(r.car)}"></td>
-    <td class="car last"><input data-f="colour" value="${esc(r.colour)}"></td>
+  const live = prepRows.map((r, i) => [r, i]).filter(([r]) => !r.done);
+  $("prepBody").innerHTML = live.map(([r, i]) => {
+    const n = (byCar[regKey(r.reg)] || { lines: [] }).lines.length;
+    return `<tr data-i="${i}">
+    <td class="car"><input class="p-reg" data-f="reg" value="${escH(r.reg)}"></td>
+    <td class="car"><div class="keybox"><select data-f="keySite" title="Which site has the key"><option${r.keySite === "MG" ? " selected" : ""}>MG</option><option${r.keySite === "VX" ? " selected" : ""}>VX</option></select><input data-f="keyNo" value="${escH(r.keyNo)}" placeholder="12A" maxlength="5"></div></td>
+    <td class="car">${locSelect(r.loc)}</td>
+    <td class="car"><input data-f="car" value="${escH(r.car)}"></td>
+    <td class="car last"><input data-f="colour" value="${escH(r.colour)}"></td>
     <td>${prepSelect(STATUS_OPTS, r.status, "status")}</td>
-    <td><input data-f="notes" value="${esc(r.notes)}" placeholder="Notes"></td>
-    <td><input data-f="parts" value="${esc(r.parts)}" placeholder="Parts needed"></td>
+    <td><input data-f="notes" value="${escH(r.notes)}" placeholder="Notes"></td>
+    <td class="w-ph"><button class="ph${r.partsHere ? " on" : ""}" data-act="parts" title="Parts here">&#10003;</button></td>
     <td>${prepSelect(AUTH_OPTS, r.auth, "auth")}</td>
-  </tr>`).join("");
+    <td><button class="rep" data-act="report" title="Open in Vehicle Report Builder">Report${n ? " (" + n + ")" : ""} &rarr;</button></td>
+    <td class="w-done"><button class="done" data-act="done" title="Mark completed">&#10003;</button></td>
+  </tr>`; }).join("");
   $("prepBody").querySelectorAll("tr").forEach(tr => paintRow(tr, prepRows[tr.dataset.i]));
+  const doneRows = prepRows.map((r, i) => [r, i]).filter(([r]) => r.done);
+  $("doneSum").textContent = "Completed (" + doneRows.length + ")";
+  $("doneList").innerHTML = doneRows.length ? doneRows.map(([r, i]) =>
+    `<li><b>${escH(r.reg.toUpperCase())}</b><span>${escH(r.car)} · ${escH(r.colour)}</span><span>${escH(r.notes)}</span><button data-undo="${i}">Undo</button></li>`).join("")
+    : '<li class="empty">Nothing completed yet.</li>';
 }
 $("prepBody").addEventListener("input", e => {
   const f = e.target.dataset.f, tr = e.target.closest("tr");
   if (!f || !tr) return;
-  const row = prepRows[tr.dataset.i];
+  const row = prepRows[tr.dataset.i], oldKey = regKey(row.reg);
   row[f] = e.target.value;
+  if (f === "reg" && byCar[oldKey] && !byCar[regKey(row.reg)]) { byCar[regKey(row.reg)] = byCar[oldKey]; delete byCar[oldKey]; store.set("vrb_bycar", JSON.stringify(byCar)); }
   paintRow(tr, row); savePrep();
 });
+$("prepBody").addEventListener("click", e => {
+  const btn = e.target.closest("button[data-act]"); if (!btn) return;
+  const i = Number(btn.closest("tr").dataset.i), row = prepRows[i];
+  if (btn.dataset.act === "parts") { row.partsHere = !row.partsHere; btn.classList.toggle("on", row.partsHere); savePrep(); }
+  if (btn.dataset.act === "done") { row.done = true; savePrep(); drawPrep(); }
+  if (btn.dataset.act === "report") openInReport(i);
+});
+$("doneList").addEventListener("click", e => {
+  const i = e.target.dataset.undo; if (i === undefined) return;
+  prepRows[i].done = false; savePrep(); drawPrep();
+});
+// Hide the "From Prep Tracker" banner once the reg is changed by hand
+$("reg").addEventListener("input", () => $("fromPrep").classList.remove("show"));
 drawPrep();
 if (store.get("vrb_tab") === "prep") showTab(true);
 
 // When changing the app: bump APP_VERSION here AND in version.json (same folder).
-const APP_VERSION = "1.7";
+const APP_VERSION = "1.8";
 const APP_DATE = "5 Dec 2026";
 $("versionText").textContent = "Version " + APP_VERSION + " (" + APP_DATE + ")";
 // Once after an update: say so
