@@ -169,6 +169,7 @@ select option { background: #fff; color: #1d2430; }
 select.st-parts { background: #f5b301; color: #1d2430; border-color: #f5b301; }
 .ptable tr.st-parts { box-shadow: inset 6px 0 0 #f5b301; }
 .ph { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 32px; border: 2px solid #c9d0db; border-radius: 6px; cursor: pointer; font-size: 20px; color: transparent; background: #fff; }
+.ph.need { background: #f5b301; border-color: #f5b301; color: #1d2430; font-weight: bold; }
 .ph.on { background: #1f9d55; border-color: #1f9d55; color: #fff; }
 .rep { border: none; background: #2f6fed; color: #fff; border-radius: 6px; padding: 7px 8px; font-weight: bold; cursor: pointer; width: 100%; font-size: 14px; white-space: nowrap; }
 .rep:hover { background: #1f5ad4; }
@@ -870,7 +871,7 @@ const PREP_DEMO = [
   ["KN19 VXA", "MG", "12", "MG-FENCE", "MG HS", "Blue", "checked", "Ready for valet", true, "yes", false],
   ["MA17 KZE", "MG", "4A", "MG-PITCH", "MG ZS", "Black", "", "", false, "", false],
   ["BX21 LNO", "MG", "31", "MG-FENCE", "MG4", "Red", "issue-keys", "Not in key safe", false, "", false],
-  ["SF70 UCM", "MG", "9", "MG-COMP", "MG5", "Blue", "parts", "Front pads + discs ordered", false, "yes", false],
+  ["SF70 UCM", "MG", "9", "MG-COMP", "MG5", "Blue", "checked", "Front pads + discs ordered", false, "yes", false],
   ["PE67 RKS", "MG", "27", "MG-MAIN", "MG3", "White", "checked", "", false, "", true],
   ["LD68 PTR", "VX", "7B", "VX-FRONT", "Vauxhall Astra", "Silver", "avail", "Wiper blades, NSF tyre", true, "yes", false],
   ["YT20 HBG", "VX", "23", "VX-COMP", "Vauxhall Corsa", "White", "issue-boxed", "Behind the transporter", false, "", false],
@@ -884,13 +885,13 @@ const LOCATIONS = [
 ];
 let prepRows;
 try { prepRows = JSON.parse(store.get("prep_rows") || "null"); } catch (e) { prepRows = null; }
-const PREP_DEMO_VER = "5"; // bump to reload the example cars
+const PREP_DEMO_VER = "6"; // bump to reload the example cars
 if (!Array.isArray(prepRows) || store.get("prep_demo") !== PREP_DEMO_VER) {
   prepRows = PREP_DEMO.map(r => ({ reg: r[0], keySite: r[1], keyNo: r[2], loc: r[3], car: r[4], colour: r[5], status: r[6], notes: r[7], partsHere: r[8], auth: r[9], done: r[10], stage: r[11] }));
   store.set("prep_demo", PREP_DEMO_VER);
 }
 const savePrep = () => store.set("prep_rows", JSON.stringify(prepRows));
-const STATUS_OPTS = [["", "Start of prep"], ["checked", "Checked"], ["parts", "Awaiting parts"], ["avail", "Parts here"]];
+const STATUS_OPTS = [["", "Start of prep"], ["checked", "Checked"], ["avail", "Parts here"]];
 // Issues = something stopping us getting to the car
 const ISSUE_OPTS = [["issue-car", "Can't find car"], ["issue-keys", "Can't find keys"], ["issue-boxed", "Boxed in"], ["issue-battery", "Flat battery"], ["issue", "Other issue"]];
 const isIssue = st => String(st || "").startsWith("issue");
@@ -948,7 +949,7 @@ if (!prepClosed) prepClosed = { done: true };
 // Which section a car sits in. Once checked it stays in Checked, even if an issue comes up.
 const CHECKED_ST = ["checked", "parts", "avail"];
 const stageOf = r => r.stage || (CHECKED_ST.includes(r.status) ? "checked" : "todo");
-prepRows.forEach(r => { r.stage = stageOf(r); }); // fix each car's section now, so a later issue keeps it there
+prepRows.forEach(r => { if (r.status === "parts") r.status = "checked"; if (r.status === "checked" && r.partsHere) r.status = "avail"; r.stage = stageOf(r); }); // fix each car's section now, so a later issue keeps it there
 const isReady = r => !r.done && CHECKED_ST.includes(r.status) && r.partsHere && r.auth === "yes";
 // Order in a section: issues top, then ready cars, then the rest
 const rank = r => isIssue(r.status) ? 0 : isReady(r) ? 1 : 2;
@@ -962,7 +963,11 @@ function carRow(r, i) {
     <td class="car last"><input data-f="colour" value="${escH(r.colour)}"></td>
     <td>${statusSelect(r.status)}</td>
     <td><input data-f="notes" value="${escH(r.notes)}" placeholder="Notes"></td>
-    <td class="w-ph"><button class="ph${r.partsHere ? " on" : ""}" data-act="parts" title="Parts here">&#10003;</button></td>
+    <td class="w-ph">${r.partsHere
+      ? '<button class="ph on" data-act="parts" title="Parts here (click to undo)">&#10003;</button>'
+      : stageOf(r) === "checked"
+        ? '<button class="ph need" data-act="parts" title="Parts not here yet: click when they arrive">&#10007;</button>'
+        : '<button class="ph" data-act="parts" title="Parts here">&#10003;</button>'}</td>
     <td>${prepSelect(AUTH_OPTS, r.auth, "auth")}</td>
     <td><button class="rep" data-act="report" title="Open in Vehicle Report Builder">Report${n ? " (" + n + ")" : ""} &rarr;</button></td>
     <td class="w-done">${r.done
@@ -1015,9 +1020,9 @@ $("prepBody").addEventListener("click", e => {
   const i = Number(btn.closest("tr").dataset.i), row = prepRows[i];
   if (btn.dataset.act === "parts") {
     row.partsHere = !row.partsHere;
-    // Parts turned up: Awaiting parts becomes Parts available (and back if unticked)
-    if (row.partsHere && row.status === "parts") row.status = "avail";
-    else if (!row.partsHere && row.status === "avail") row.status = "parts";
+    // Checked + parts arrive = "Parts here" (and back to Checked if unticked)
+    if (row.partsHere && row.status === "checked") row.status = "avail";
+    else if (!row.partsHere && row.status === "avail") row.status = "checked";
     savePrep(); drawPrep();
   }
   if (btn.dataset.act === "done") { row.done = true; savePrep(); drawPrep(); }
@@ -1030,7 +1035,7 @@ drawPrep();
 if (store.get("vrb_tab") === "prep") showTab(true);
 
 // When changing the app: bump APP_VERSION here AND in version.json (same folder).
-const APP_VERSION = "1.15";
+const APP_VERSION = "1.16";
 const APP_DATE = "5 Dec 2026";
 $("versionText").textContent = "Version " + APP_VERSION + " (" + APP_DATE + ")";
 // Once after an update: say so
