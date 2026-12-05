@@ -188,8 +188,9 @@ select.st-parts { background: #7b3fe4; color: #fff; border-color: #7b3fe4; }
 .ptable tr.g-site span { opacity: .75; margin-left: 4px; }
 .ptable tr.s-mg td { background: #8b1e2d; }
 .ptable tr.s-vx td { background: #1f5ad4; }
+.ptable tr.g-gap td { background: #f2f4f7; height: 16px; padding: 0; border: none; }
 .ptable tr.g-empty td { font-size: 13px; color: #8a94a6; padding: 8px 12px; }
-.ptable tr.g-head, .ptable tr.g-site, .ptable tr.g-empty { box-shadow: none; }
+.ptable tr.g-head, .ptable tr.g-site, .ptable tr.g-empty, .ptable tr.g-gap { box-shadow: none; }
 .done.undo { border-color: #8a94a6; color: #5b6575; }
 .done.undo:hover { background: #8a94a6; color: #fff; }
 .from-prep { display: none; font-size: 13px; background: #e9effb; color: #1d2430; border-radius: 6px; padding: 6px 10px; margin-bottom: 10px; }
@@ -857,16 +858,17 @@ $("tabBtnPrep").onclick = () => showTab(true);
 
 // ---------- Prep tracker (mock) ----------
 const PREP_DEMO = [
-  ["KN19 VXA", "MG", "12", "MG-FENCE", "MG HS", "Blue"],
-  ["LD68 PTR", "VX", "7B", "VX-FRONT", "Vauxhall Astra", "Silver"],
-  ["YT20 HBG", "VX", "23", "VX-COMP", "Vauxhall Corsa", "White"],
-  ["MA17 KZE", "MG", "4A", "MG-PITCH", "MG ZS", "Black"],
-  ["BX21 LNO", "MG", "31", "MG-FENCE", "MG4", "Red"],
-  ["WR66 DFJ", "VX", "18", "VX-SIDE", "Vauxhall Mokka", "Grey"],
-  ["SF70 UCM", "MG", "9", "MG-COMP", "MG5", "Blue"],
-  ["GN18 OYW", "VX", "15C", "VX-PITCH", "Vauxhall Grandland", "Black"],
-  ["PE67 RKS", "MG", "27", "MG-MAIN", "MG3", "White"],
-  ["CV22 XAT", "VX", "3", "VX-COMP", "Vauxhall Crossland", "Orange"]
+  // reg, key site, key no, last seen, car, colour, status, notes, parts here, auth, done
+  ["KN19 VXA", "MG", "12", "MG-FENCE", "MG HS", "Blue", "checked", "Ready for valet", true, "yes", false],
+  ["MA17 KZE", "MG", "4A", "MG-PITCH", "MG ZS", "Black", "", "", false, "", false],
+  ["BX21 LNO", "MG", "31", "MG-FENCE", "MG4", "Red", "issue", "Warning light on, needs diag", false, "wait", false],
+  ["SF70 UCM", "MG", "9", "MG-COMP", "MG5", "Blue", "parts", "Front pads + discs ordered", false, "yes", false],
+  ["PE67 RKS", "MG", "27", "MG-MAIN", "MG3", "White", "checked", "", false, "", true],
+  ["LD68 PTR", "VX", "7B", "VX-FRONT", "Vauxhall Astra", "Silver", "parts", "Wiper blades, NSF tyre", true, "yes", false],
+  ["YT20 HBG", "VX", "23", "VX-COMP", "Vauxhall Corsa", "White", "issue", "Scratch on rear bumper", false, "wait", false],
+  ["WR66 DFJ", "VX", "18", "VX-SIDE", "Vauxhall Mokka", "Grey", "checked", "", false, "wait", false],
+  ["GN18 OYW", "VX", "15C", "VX-PITCH", "Vauxhall Grandland", "Black", "", "", false, "", false],
+  ["CV22 XAT", "VX", "3", "VX-COMP", "Vauxhall Crossland", "Orange", "checked", "", false, "", true]
 ];
 const LOCATIONS = [
   ["MG", [["MG-MAIN", "Main car park"], ["MG-PITCH", "Pitch"], ["MG-COMP", "Compound"], ["MG-FENCE", "Back fence"]]],
@@ -874,8 +876,11 @@ const LOCATIONS = [
 ];
 let prepRows;
 try { prepRows = JSON.parse(store.get("prep_rows") || "null"); } catch (e) { prepRows = null; }
-if (!Array.isArray(prepRows) || (prepRows[0] && !("keySite" in prepRows[0])))
-  prepRows = PREP_DEMO.map(r => ({ reg: r[0], keySite: r[1], keyNo: r[2], loc: r[3], car: r[4], colour: r[5], status: "", notes: "", partsHere: false, auth: "", done: false }));
+const PREP_DEMO_VER = "2"; // bump to reload the example cars
+if (!Array.isArray(prepRows) || store.get("prep_demo") !== PREP_DEMO_VER) {
+  prepRows = PREP_DEMO.map(r => ({ reg: r[0], keySite: r[1], keyNo: r[2], loc: r[3], car: r[4], colour: r[5], status: r[6], notes: r[7], partsHere: r[8], auth: r[9], done: r[10] }));
+  store.set("prep_demo", PREP_DEMO_VER);
+}
 const savePrep = () => store.set("prep_rows", JSON.stringify(prepRows));
 const STATUS_OPTS = [["", "Start of prep"], ["checked", "Checked"], ["parts", "Awaiting parts"], ["issue", "Issue"]];
 const AUTH_OPTS = [["", "—"], ["wait", "Waiting auth"], ["yes", "Authorised"]];
@@ -948,6 +953,7 @@ function drawPrep() {
   GROUPS.forEach(g => {
     const rows = all.filter(([r]) => g.test(r));
     const closed = !!prepClosed[g.id];
+    if (html) html += `<tr class="g-gap"><td colspan="11"></td></tr>`;
     html += `<tr class="g-head g-${g.id}" data-g="${g.id}"><td colspan="11"><span class="arrow">${closed ? "&#9654;" : "&#9660;"}</span>${g.name} <span class="g-count">${rows.length}</span></td></tr>`;
     if (closed) return;
     if (!rows.length) { html += `<tr class="g-empty"><td colspan="11">Nothing here.</td></tr>`; return; }
@@ -955,7 +961,6 @@ function drawPrep() {
       const list = rows.filter(([r]) => (r.keySite === "VX" ? "VX" : "MG") === site)
         .sort((x, y) => (STATUS_ORDER[x[0].status] ?? 1) - (STATUS_ORDER[y[0].status] ?? 1));
       if (!list.length) return;
-      html += `<tr class="g-site s-${site.toLowerCase()}"><td colspan="11">${label} <span>${list.length}</span></td></tr>`;
       html += list.map(([r, i]) => carRow(r, i)).join("");
     });
   });
@@ -990,7 +995,7 @@ drawPrep();
 if (store.get("vrb_tab") === "prep") showTab(true);
 
 // When changing the app: bump APP_VERSION here AND in version.json (same folder).
-const APP_VERSION = "1.10";
+const APP_VERSION = "1.11";
 const APP_DATE = "5 Dec 2026";
 $("versionText").textContent = "Version " + APP_VERSION + " (" + APP_DATE + ")";
 // Once after an update: say so
