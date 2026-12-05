@@ -68,7 +68,8 @@ input::placeholder { color: #9aa3b2; }
 .grey, #copySaved { margin-top: 10px; padding: 9px 14px; border: none; border-radius: 8px; background: #e6e9ee; font-weight: bold; cursor: pointer; }
 h2 { font-size: 16px; margin: 0 0 10px; }
 .pick-head { display: flex; align-items: center; justify-content: space-between; }
-.pick-head h2 { margin: 0; }
+.pick-head { margin: 0 0 10px; }
+.pick-head .crumb { margin: 0; }
 #home { background: #2f6fed; color: #fff; border: none; border-radius: 6px; padding: 6px 14px; font-size: 15px; font-weight: bold; cursor: pointer; }
 #home:hover { background: #1f5ad4; }
 .hdr-r { display: flex; gap: 8px; align-items: center; }
@@ -111,8 +112,8 @@ body.open #shade { display: block; }
       <label>MILEAGE <input id="mileage" placeholder="45000" inputmode="numeric" autocomplete="off"></label>
     </div>
 
-    <div class="pick-head"><h2>Pick items</h2><button id="home" title="Back to categories (Home key)">&#8962; Home</button></div>
-    <div class="crumb" id="crumb"></div>
+    <h2>Pick items</h2>
+    <div class="pick-head"><div class="crumb" id="crumb"></div><button id="home" title="Back to categories (Home key)">&#8962; Home</button></div>
     <div id="pad" tabindex="0">
       <div class="grid" id="grid"></div>
     </div>
