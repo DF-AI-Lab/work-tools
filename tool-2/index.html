@@ -192,12 +192,16 @@ body.open #shade { display: block; }
 // Each category: name + items. "ask" sets what the second box asks for.
 // Reason drop-down for tyres (added after the item, e.g. "NSF tyre worn")
 const TYRE = ["Worn", "Cut", "Bulge", "Wearing on edge", "Perished"];
+const BRAKE = ["Worn", "Corroded", "Scored"];
+const HANDBRAKE = ["Adjust", "Too high", "Shoe replacement"];
 const CATEGORIES = [
   { name: "Prep & plates", items: [
     { t: "Mechanical prep" }, { t: "Plates" }, { t: "Windscreen chip" }, { t: "Bodywork damage" } ]},
   { name: "Brakes", items: [
-    { t: "Front pads" }, { t: "Rear pads" }, { t: "Front discs and pads" }, { t: "Rear discs and pads" },
-    { t: "Front discs corroded" }, { t: "Rear discs corroded" }, { t: "Brake fluid due" }, { t: "Handbrake adjust" } ]},
+    { t: "Front pads", reasons: BRAKE }, { t: "Rear pads", reasons: BRAKE },
+    { t: "Front discs and pads", reasons: BRAKE }, { t: "Rear discs and pads", reasons: BRAKE },
+    { t: "Front discs corroded" }, { t: "Rear discs corroded" }, { t: "Brake fluid due" },
+    { t: "Handbrake", reasons: HANDBRAKE } ]},
   { name: "Tyres", items: [
     { t: "NSF tyre", reasons: TYRE }, { t: "OSF tyre", reasons: TYRE }, { t: "NSR tyre", reasons: TYRE }, { t: "OSR tyre", reasons: TYRE },
     { t: "2 tyres", each: 2, reasons: TYRE }, { t: "4 tyres", each: 4, reasons: TYRE }, { t: "Wheel alignment" } ]},
