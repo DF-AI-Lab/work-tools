@@ -173,6 +173,22 @@ select.st-parts { background: #f5b301; color: #1d2430; border-color: #f5b301; }
 .done-badge { background: #13663a; }
 .auth-badge { background: #1f9d55; }
 .ptable td.done-when { font-size: 13px; color: #13663a; font-weight: bold; padding-left: 10px; cursor: help; }
+.prep-head-r { display: flex; align-items: center; gap: 10px; }
+#issuesBtn { background: #d93025; color: #fff; border: none; border-radius: 8px; padding: 8px 14px; font-size: 15px; font-weight: bold; cursor: pointer; }
+#issuesBtn:hover { background: #b9251c; }
+#issuesBtn span { background: #fff; color: #d93025; border-radius: 10px; padding: 0 7px; margin-left: 4px; font-size: 13px; }
+#issuesShade { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 70; }
+#issuesBox { display: none; position: fixed; z-index: 71; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(760px, 94vw); max-height: 92vh; overflow-y: auto; background: #fff; border-radius: 12px; padding: 18px 20px; box-shadow: 0 20px 50px rgba(0,0,0,.3); }
+body.issues #issuesShade, body.issues #issuesBox { display: block; }
+.ib-head { display: flex; justify-content: space-between; align-items: center; }
+.ib-head h2 { margin: 0; font-size: 19px; }
+#issuesClose { border: none; background: #eef1f5; border-radius: 6px; width: 36px; height: 36px; font-size: 22px; cursor: pointer; }
+#issuesPick { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+#issuesPick label { display: flex; align-items: center; gap: 6px; background: #fdf0ef; border: 1px solid #f3c4c0; border-radius: 6px; padding: 5px 9px; font-size: 13px; cursor: pointer; }
+#issuesPick label b { letter-spacing: 1px; }
+#issuesPick input { width: auto; margin: 0; transform: scale(1.2); }
+#issuesText { width: 100%; height: 340px; font-family: inherit; font-size: 15px; line-height: 1.5; border: 1px solid #d8dee8; border-radius: 8px; padding: 12px; background: #fffef9; resize: vertical; }
+#issuesCopy { background: #1f9d55; color: #fff; }
 #notesPop { position: fixed; z-index: 60; display: none; max-width: 340px; background: #1d2430; color: #fff; border-radius: 10px; padding: 12px 14px; font-size: 14px; line-height: 1.4; box-shadow: 0 8px 24px rgba(0,0,0,.25); pointer-events: none; white-space: pre-wrap; }
 #notesPop.show { display: block; }
 #notesPop b { display: block; font-size: 12px; color: #9be0b8; margin-bottom: 4px; }
@@ -277,8 +293,16 @@ select.st-parts { background: #f5b301; color: #1d2430; border-color: #f5b301; }
 </main>
 
 <div id="notesPop" role="tooltip"></div>
+<div id="issuesShade"></div>
+<div id="issuesBox" role="dialog" aria-label="Report issues">
+  <div class="ib-head"><h2>Report issues</h2><button id="issuesClose" aria-label="Close">&times;</button></div>
+  <p class="note">Untick any car you don't want in the email. You can also type in the email before copying.</p>
+  <div id="issuesPick"></div>
+  <textarea id="issuesText" spellcheck="true"></textarea>
+  <div class="actions"><button id="issuesCopy">Copy for email</button></div>
+</div>
 <section id="tabPrep">
-  <div class="prep-head"><h2>Prep tracker</h2><span class="mock">Mock-up: made-up cars, saved on this computer only</span></div>
+  <div class="prep-head"><h2>Prep tracker</h2><span class="prep-head-r"><span class="mock">Mock-up: made-up cars, saved on this computer only</span><button id="issuesBtn">&#9888; Report issues <span id="issuesCount">0</span></button></span></div>
   <table class="ptable">
     <thead><tr>
       <th class="car-h w-reg">Reg</th><th class="car-h w-key">Key</th><th class="car-h w-loc">Last seen</th><th class="car-h w-car">Car</th><th class="car-h last w-col">Colour</th>
@@ -964,8 +988,8 @@ const CHECKED_ST = ["checked", "parts", "avail"];
 const stageOf = r => r.stage || (CHECKED_ST.includes(r.status) ? "checked" : "todo");
 prepRows.forEach(r => { if (r.status === "parts") r.status = "checked"; if (r.status === "checked" && r.partsHere) r.status = "avail"; r.stage = stageOf(r); }); // fix each car's section now, so a later issue keeps it there
 const isReady = r => !r.done && CHECKED_ST.includes(r.status) && r.partsHere && r.auth === "yes";
-// Order in a section: issues top, then ready cars, then the rest
-const rank = r => isIssue(r.status) ? 0 : isReady(r) ? 1 : 2;
+// Order in a section: ready cars top, then the rest, issues at the bottom
+const rank = r => isReady(r) ? 0 : isIssue(r.status) ? 2 : 1;
 function liveCells(r) {
   return `    <td>${statusSelect(r.status)}</td>
     <td><input data-f="notes" value="${escH(r.notes)}" placeholder="Notes"></td>
@@ -1021,6 +1045,7 @@ function drawPrep() {
     html += list.map(([r, i]) => carRow(r, i)).join("");
   });
   $("prepBody").innerHTML = html;
+  if (typeof countIssues === "function") try { countIssues(); } catch (e) {}
   $("prepBody").querySelectorAll("tr[data-i]").forEach(tr => paintRow(tr, prepRows[tr.dataset.i]));
 }
 // Status or site changed: the car moves to its new group
@@ -1081,13 +1106,57 @@ $("prepBody").addEventListener("mouseover", e => { const td = e.target.closest("
 $("prepBody").addEventListener("mouseout", e => { const td = e.target.closest("td.done-when"); if (td && !td.contains(e.relatedTarget)) hideNotes(); });
 $("prepBody").addEventListener("click", e => { const td = e.target.closest("td.done-when"); if (td) showNotes(td); });
 window.addEventListener("scroll", hideNotes, true);
+// ---------- Report issues: build an email of every car with an issue ----------
+const issueName = st => (ISSUE_OPTS.find(o => o[0] === st) || [, "Issue"])[1];
+const locName = v => { for (const [site, list] of LOCATIONS) for (const [k, t] of list) if (k === v) return site + " " + t; return ""; };
+const issueRows = () => prepRows.map((r, i) => [r, i]).filter(([r]) => !r.done && isIssue(r.status));
+let issuesOff = new Set();
+function countIssues() { $("issuesCount").textContent = issueRows().length; }
+function buildIssues() {
+  let msg = "Hi\n\nThe following cars have issues:\n";
+  let n = 0;
+  [["MG", "MG"], ["VX", "Vauxhall"]].forEach(([site, label]) => {
+    const list = issueRows().filter(([r, i]) => (r.keySite === "VX" ? "VX" : "MG") === site && !issuesOff.has(i));
+    if (!list.length) return;
+    msg += "\n" + label + "\n";
+    list.forEach(([r]) => {
+      n++;
+      const bits = [r.car + (r.colour ? ", " + r.colour : ""), "Key " + r.keySite + " " + r.keyNo];
+      if (r.loc) bits.push("Last seen " + locName(r.loc));
+      msg += n + ". " + r.reg.toUpperCase() + " - " + bits.join(". ") + ". " + issueName(r.status).toUpperCase() + (r.notes ? ": " + r.notes : "") + "\n";
+    });
+  });
+  if (!n) msg += "\nNo cars picked.\n";
+  $("issuesText").value = msg + "\n" + $("signature").value;
+}
+function openIssues() {
+  issuesOff = new Set();
+  const rows = issueRows();
+  $("issuesPick").innerHTML = rows.length ? rows.map(([r, i]) =>
+    `<label><input type="checkbox" data-i="${i}" checked><b>${escH(r.reg.toUpperCase())}</b> ${escH(issueName(r.status))}</label>`).join("")
+    : '<span class="empty">No cars have an issue right now.</span>';
+  buildIssues();
+  document.body.classList.add("issues");
+  $("issuesCopy").focus();
+}
+const closeIssues = () => document.body.classList.remove("issues");
+$("issuesBtn").onclick = openIssues;
+$("issuesClose").onclick = closeIssues;
+$("issuesShade").onclick = closeIssues;
+$("issuesPick").addEventListener("change", e => {
+  const i = Number(e.target.dataset.i);
+  e.target.checked ? issuesOff.delete(i) : issuesOff.add(i);
+  buildIssues();
+});
+$("issuesCopy").onclick = () => copyText($("issuesText").value, $("issuesCopy"), "Copy for email");
+document.addEventListener("keydown", e => { if (e.key === "Escape" && document.body.classList.contains("issues")) closeIssues(); });
 // Hide the "From Prep Tracker" banner once the reg is changed by hand
 $("reg").addEventListener("input", () => $("fromPrep").classList.remove("show"));
 drawPrep();
 if (store.get("vrb_tab") === "prep") showTab(true);
 
 // When changing the app: bump APP_VERSION here AND in version.json (same folder).
-const APP_VERSION = "1.19";
+const APP_VERSION = "1.20";
 const APP_DATE = "5 Dec 2026";
 $("versionText").textContent = "Version " + APP_VERSION + " (" + APP_DATE + ")";
 // Once after an update: say so
