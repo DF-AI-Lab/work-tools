@@ -157,7 +157,7 @@ select.au-wait { background: #f5b301; color: #1d2430; border-color: #f5b301; }
 select option { background: #fff; color: #1d2430; }
 .ptable { table-layout: fixed; }
 .w-reg { width: 115px; } .w-key { width: 112px; } .w-loc { width: 150px; } .w-car { width: 150px; } .w-col { width: 85px; }
-.col-st { width: 112px; } .w-ph { width: 62px; text-align: center; } .col-au { width: 100px; } .w-rep { width: 92px; } .w-done { width: 60px; text-align: center; }
+.col-st { width: 112px; } .w-ph { width: 62px; text-align: center; } .col-au { width: 100px; } .w-rep { width: 92px; } .w-done { width: 60px; text-align: center; } .w-del { width: 54px; text-align: center; }
 .keybox { display: flex; gap: 4px; }
 .ptable .keybox select { width: 56px; padding: 6px 2px; font-size: 14px; flex: none; }
 .ptable select.k-mg { background: #8b1e2d; color: #fff; border-color: #8b1e2d; }
@@ -196,6 +196,31 @@ body.issues #issuesShade, body.issues #issuesBox { display: block; }
 .ib-col textarea { width: 100%; height: 330px; font-family: inherit; font-size: 15px; line-height: 1.5; border: 1px solid #d8dee8; border-radius: 8px; padding: 12px; background: #fffef9; resize: vertical; }
 .ib-copy { margin-top: auto; background: #1f9d55; color: #fff; border: none; border-radius: 8px; padding: 12px; font-size: 16px; font-weight: bold; cursor: pointer; }
 .ib-copy:disabled { background: #c9d0db; cursor: default; }
+#addBtn { background: #2f6fed; color: #fff; border: none; border-radius: 8px; padding: 8px 14px; font-size: 15px; font-weight: bold; cursor: pointer; }
+#addBtn:hover { background: #1f5ad4; }
+#addShade { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 70; }
+#addBox { display: none; position: fixed; z-index: 71; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(560px, 94vw); background: #fff; border-radius: 12px; padding: 18px 20px; box-shadow: 0 20px 50px rgba(0,0,0,.3); }
+body.adding #addShade, body.adding #addBox { display: block; }
+#addClose { border: none; background: #eef1f5; border-radius: 6px; width: 36px; height: 36px; font-size: 22px; cursor: pointer; }
+.add-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.add-grid label { font-weight: bold; font-size: 13px; }
+.add-grid select { width: 100%; font-size: 16px; padding: 8px 10px; border: 2px solid #c9d0db; border-radius: 6px; margin-top: 4px; }
+.add-key { display: flex; gap: 6px; }
+.add-key select { width: 80px !important; flex: none; }
+#addReg { text-transform: uppercase; font-weight: bold; letter-spacing: 1px; }
+#addKeyNo { text-transform: uppercase; }
+#addSave { background: #2f6fed; color: #fff; }
+#addMsg.err { color: #d93025; font-weight: bold; }
+.ptable tr.just-added td { animation: flashNew 2s ease-out; }
+@keyframes flashNew { from { background: #fff3b0; } }
+.del { border: 1px solid #e3c9c7; background: #fff; color: #a31d1d; border-radius: 6px; width: 36px; height: 32px; font-size: 15px; cursor: pointer; padding: 0; }
+.del:hover { background: #fdf0ef; }
+.del.sure { background: #d93025; color: #fff; border-color: #d93025; font-size: 11px; font-weight: bold; width: 42px; }
+.locbox { position: relative; }
+.loc-show { display: block; padding: 6px 4px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 1px solid transparent; border-radius: 6px; }
+.loc-show b { font-size: 14px; font-weight: 600; }
+.locbox:hover .loc-show { background: #fff; border-color: #c9d0db; }
+.ptable .locbox select.p-loc { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 #notesPop { position: fixed; z-index: 60; display: none; max-width: 340px; background: #1d2430; color: #fff; border-radius: 10px; padding: 12px 14px; font-size: 14px; line-height: 1.4; box-shadow: 0 8px 24px rgba(0,0,0,.25); pointer-events: none; white-space: pre-wrap; }
 #notesPop.show { display: block; }
 #notesPop b { display: block; font-size: 12px; color: #9be0b8; margin-bottom: 4px; }
@@ -300,6 +325,19 @@ body.issues #issuesShade, body.issues #issuesBox { display: block; }
 </main>
 
 <div id="notesPop" role="tooltip"></div>
+<div id="addShade"></div>
+<div id="addBox" role="dialog" aria-label="Add vehicle">
+  <div class="ib-head"><h2>Add vehicle</h2><button id="addClose" aria-label="Close">&times;</button></div>
+  <div class="add-grid">
+    <label>Reg <input id="addReg" placeholder="AB12 CDE" autocomplete="off"></label>
+    <label>Key <span class="keybox add-key"><select id="addKeySite"><option>MG</option><option>VX</option></select><input id="addKeyNo" placeholder="12A" maxlength="5"></span></label>
+    <label>Last seen <select id="addLoc"></select></label>
+    <label>Car <input id="addCar" placeholder="MG ZS"></label>
+    <label>Colour <input id="addColour" placeholder="Black"></label>
+  </div>
+  <p class="note" id="addMsg">Not sure where it is yet? Pick just MG or Vauxhall under Last seen.</p>
+  <div class="actions"><button id="addSave">Add vehicle</button></div>
+</div>
 <div id="issuesShade"></div>
 <div id="issuesBox" role="dialog" aria-label="Report issues">
   <div class="ib-head"><h2>Report issues</h2><button id="issuesClose" aria-label="Close">&times;</button></div>
@@ -312,11 +350,11 @@ body.issues #issuesShade, body.issues #issuesBox { display: block; }
   </div>
 </div>
 <section id="tabPrep">
-  <div class="prep-head"><h2>Prep tracker</h2><span class="prep-head-r"><span class="mock">Mock-up: made-up cars, saved on this computer only</span><button id="issuesBtn">&#9888; Report issues <span id="issuesCount">0</span></button></span></div>
+  <div class="prep-head"><h2>Prep tracker</h2><span class="prep-head-r"><span class="mock">Mock-up: made-up cars, saved on this computer only</span><button id="addBtn">+ Add vehicle</button><button id="issuesBtn">&#9888; Report issues <span id="issuesCount">0</span></button></span></div>
   <table class="ptable">
     <thead><tr>
       <th class="car-h w-reg">Reg</th><th class="car-h w-key">Key</th><th class="car-h w-loc">Last seen</th><th class="car-h w-car">Car</th><th class="car-h last w-col">Colour</th>
-      <th class="col-st">Prep status</th><th>Notes</th><th class="w-ph ph-h">Parts<br>here</th><th class="col-au">Authorised</th><th class="w-rep">Report</th><th class="w-done">Done</th>
+      <th class="col-st">Prep status</th><th>Notes</th><th class="w-ph ph-h">Parts<br>here</th><th class="col-au">Authorised</th><th class="w-rep">Report</th><th class="w-done">Done</th><th class="w-del"></th>
     </tr></thead>
     <tbody id="prepBody"></tbody>
   </table>
@@ -926,8 +964,8 @@ const PREP_DEMO = [
   ["CV22 XAT", "VX", "3", "VX-COMP", "Vauxhall Crossland", "Orange", "avail", "2 new front tyres fitted, wiper blades replaced. Key back in the key safe (VX 3).", true, "yes", true, "checked", Date.now() - 2 * 864e5]
 ];
 const LOCATIONS = [
-  ["MG", [["MG-MAIN", "Main car park"], ["MG-PITCH", "Pitch"], ["MG-COMP", "Compound"], ["MG-FENCE", "Back fence"]]],
-  ["VX", [["VX-COMP", "Main compound"], ["VX-FRONT", "Front car park"], ["VX-PITCH", "Pitch"], ["VX-SIDE", "Side car park"]]]
+  ["MG", [["MG-ANY", ""], ["MG-MAIN", "Main car park"], ["MG-PITCH", "Pitch"], ["MG-COMP", "Compound"], ["MG-FENCE", "Back fence"]]],
+  ["VX", [["VX-ANY", ""], ["VX-COMP", "Main compound"], ["VX-FRONT", "Front car park"], ["VX-PITCH", "Pitch"], ["VX-SIDE", "Side car park"]]]
 ];
 let prepRows;
 try { prepRows = JSON.parse(store.get("prep_rows") || "null"); } catch (e) { prepRows = null; }
@@ -951,9 +989,17 @@ const escH = v => String(v).replace(/&/g, "&amp;").replace(/"/g, "&quot;").repla
 function prepSelect(opts, val, field) {
   return `<select data-f="${field}">` + opts.map(([v, t]) => `<option value="${v}"${v === val ? " selected" : ""}>${t}</option>`).join("") + "</select>";
 }
+const SITE_NAME = { MG: "MG", VX: "Vauxhall" };
+function locOptions(val) {
+  return `<option value="">—</option>` + LOCATIONS.map(([site, list]) =>
+    `<optgroup label="${SITE_NAME[site]}">` + list.map(([v, t]) =>
+      `<option value="${v}"${v === val ? " selected" : ""}>${t ? site + " · " + t : SITE_NAME[site] + " (spot not known yet)"}</option>`).join("") + "</optgroup>").join("");
+}
+// Shows the site full size and the spot a bit smaller; the real drop-down sits invisibly on top
 function locSelect(val) {
-  return `<select class="p-loc" data-f="loc"><option value="">—</option>` + LOCATIONS.map(([site, list]) =>
-    `<optgroup label="${site === "MG" ? "MG" : "Vauxhall"}">` + list.map(([v, t]) => `<option value="${v}"${v === val ? " selected" : ""}>${site} · ${t}</option>`).join("") + "</optgroup>").join("") + "</select>";
+  let show = "—";
+  for (const [site, list] of LOCATIONS) for (const [v, t] of list) if (v === val) show = `<b>${t ? site : SITE_NAME[site]}</b>${t ? " · " + t : ""}`;
+  return `<div class="locbox"><span class="loc-show">${show}</span><select class="p-loc" data-f="loc" title="Last seen">${locOptions(val)}</select></div>`;
 }
 // Report items saved per car: { "KN19VXA": { mileage, lines } }
 const regKey = r => String(r || "").toUpperCase().replace(/\s+/g, "");
@@ -1035,6 +1081,7 @@ function carRow(r, i) {
     <td class="w-done">${r.done
       ? '<button class="done undo" data-act="undo" title="Not completed: move it back">&#8634;</button>'
       : '<button class="done" data-act="done" title="Mark completed">&#10003;</button>'}</td>
+    <td class="w-del"><button class="del" data-act="del" title="Delete this car">&#128465;</button></td>
   </tr>`;
 }
 function drawPrep() {
@@ -1043,10 +1090,10 @@ function drawPrep() {
   GROUPS.forEach(g => {
     const rows = all.filter(([r]) => g.test(r));
     const closed = !!prepClosed[g.id];
-    if (html) html += `<tr class="g-gap"><td colspan="11"></td></tr>`;
-    html += `<tr class="g-head g-${g.id}" data-g="${g.id}"><td colspan="11"><span class="arrow">${closed ? "&#9654;" : "&#9660;"}</span>${g.name} <span class="g-count">${rows.length}</span></td></tr>`;
+    if (html) html += `<tr class="g-gap"><td colspan="12"></td></tr>`;
+    html += `<tr class="g-head g-${g.id}" data-g="${g.id}"><td colspan="12"><span class="arrow">${closed ? "&#9654;" : "&#9660;"}</span>${g.name} <span class="g-count">${rows.length}</span></td></tr>`;
     if (closed) return;
-    if (!rows.length) { html += `<tr class="g-empty"><td colspan="11">Nothing here.</td></tr>`; return; }
+    if (!rows.length) { html += `<tr class="g-empty"><td colspan="12">Nothing here.</td></tr>`; return; }
     // Order: ready cars top, issues bottom, then MG before Vauxhall
     const site = r => r.keySite === "VX" ? 1 : 0;
     const list = g.id === "done"
@@ -1068,7 +1115,7 @@ $("prepBody").addEventListener("change", e => {
     else row.stage = stageOf(row); // an issue keeps the car where it is
     savePrep();
   }
-  if (["status", "keySite", "auth"].includes(e.target.dataset.f)) drawPrep();
+  if (["status", "keySite", "auth", "loc"].includes(e.target.dataset.f)) drawPrep();
 });
 $("prepBody").addEventListener("input", e => {
   const f = e.target.dataset.f, tr = e.target.closest("tr");
@@ -1101,6 +1148,15 @@ $("prepBody").addEventListener("click", e => {
     delete row.before; savePrep(); drawPrep();
   }
   if (btn.dataset.act === "report") openInReport(i);
+  if (btn.dataset.act === "del") {
+    // Click twice: first click asks "Sure?"
+    if (btn.dataset.sure !== "1") {
+      btn.dataset.sure = "1"; btn.classList.add("sure"); btn.textContent = "Sure?";
+      setTimeout(() => { if (btn.isConnected) { btn.dataset.sure = ""; btn.classList.remove("sure"); btn.innerHTML = "&#128465;"; } }, 3000);
+      return;
+    }
+    prepRows.splice(i, 1); savePrep(); drawPrep();
+  }
 });
 // Completed notes: a box floats above the date when you hover it (nothing moves)
 function showNotes(td) {
@@ -1118,7 +1174,7 @@ $("prepBody").addEventListener("click", e => { const td = e.target.closest("td.d
 window.addEventListener("scroll", hideNotes, true);
 // ---------- Report issues: build an email of every car with an issue ----------
 const issueName = st => (ISSUE_OPTS.find(o => o[0] === st) || [, "Issue"])[1];
-const locName = v => { for (const [site, list] of LOCATIONS) for (const [k, t] of list) if (k === v) return site + " " + t; return ""; };
+const locName = v => { for (const [site, list] of LOCATIONS) for (const [k, t] of list) if (k === v) return t ? site + " " + t : SITE_NAME[site] + " (spot not known)"; return ""; };
 const issueRows = () => prepRows.map((r, i) => [r, i]).filter(([r]) => !r.done && isIssue(r.status));
 let issuesOff = new Set();
 function countIssues() { $("issuesCount").textContent = issueRows().length; }
@@ -1160,13 +1216,42 @@ SITES.forEach(([site, label]) => {
   $("issuesCopy" + site).onclick = () => copyText($("issuesText" + site).value, $("issuesCopy" + site), "Copy " + label + " email");
 });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && document.body.classList.contains("issues")) closeIssues(); });
+// ---------- Add vehicle ----------
+function openAdd() {
+  ["addReg", "addKeyNo", "addCar", "addColour"].forEach(id => $(id).value = "");
+  $("addLoc").innerHTML = locOptions("");
+  $("addMsg").classList.remove("err");
+  $("addMsg").textContent = "Not sure where it is yet? Pick just MG or Vauxhall under Last seen.";
+  document.body.classList.add("adding");
+  $("addReg").focus();
+}
+const closeAdd = () => document.body.classList.remove("adding");
+function saveAdd() {
+  const reg = $("addReg").value.trim().toUpperCase();
+  if (!reg) { $("addMsg").textContent = "Put the reg in first."; $("addMsg").classList.add("err"); $("addReg").focus(); return; }
+  prepRows.push({ reg, keySite: $("addKeySite").value, keyNo: $("addKeyNo").value.trim().toUpperCase(), loc: $("addLoc").value,
+    car: $("addCar").value.trim(), colour: $("addColour").value.trim(), status: "", notes: "", partsHere: false, auth: "", done: false, stage: "todo" });
+  savePrep();
+  prepClosed.todo = false; store.set("prep_closed", JSON.stringify(prepClosed));
+  closeAdd(); drawPrep();
+  const tr = $("prepBody").querySelector(`tr[data-i="${prepRows.length - 1}"]`);
+  if (tr) { tr.classList.add("just-added"); tr.scrollIntoView({ block: "center" }); }
+}
+$("addBtn").onclick = openAdd;
+$("addClose").onclick = closeAdd;
+$("addShade").onclick = closeAdd;
+$("addSave").onclick = saveAdd;
+$("addBox").addEventListener("keydown", e => {
+  if (e.key === "Enter" && e.target.tagName !== "BUTTON") { e.preventDefault(); saveAdd(); }
+  if (e.key === "Escape") closeAdd();
+});
 // Hide the "From Prep Tracker" banner once the reg is changed by hand
 $("reg").addEventListener("input", () => $("fromPrep").classList.remove("show"));
 drawPrep();
 if (store.get("vrb_tab") === "prep") showTab(true);
 
 // When changing the app: bump APP_VERSION here AND in version.json (same folder).
-const APP_VERSION = "1.21";
+const APP_VERSION = "1.22";
 const APP_DATE = "5 Dec 2026";
 $("versionText").textContent = "Version " + APP_VERSION + " (" + APP_DATE + ")";
 // Once after an update: say so
