@@ -194,6 +194,11 @@ body.open #shade { display: block; }
 const TYRE = ["Worn", "Cut", "Bulge", "Wearing on edge", "Perished"];
 const BRAKE = ["Worn", "Corroded", "Scored"];
 const HANDBRAKE = ["Adjust", "Too high", "Shoe replacement"];
+// Position drop-downs. "x2" = a pair: price is each, and the total is added.
+const CORNERS6 = [{ label: "NSF", pre: "NSF" }, { label: "OSF", pre: "OSF" }, { label: "NSR", pre: "NSR" }, { label: "OSR", pre: "OSR" },
+  { label: "Front pair x2", pre: "Front", x2: true }, { label: "Rear pair x2", pre: "Rear", x2: true }];
+const SIDES = [{ label: "Left", pre: "Left" }, { label: "Right", pre: "Right" }, { label: "Pair x2", x2: true }];
+const ONE_OR_PAIR = [{ label: "Single x1" }, { label: "Pair x2", x2: true }];
 const CATEGORIES = [
   { name: "Prep & plates", items: [
     { t: "Mechanical prep" }, { t: "Plates" }, { t: "Windscreen chip" }, { t: "Bodywork damage" } ]},
@@ -209,8 +214,13 @@ const CATEGORIES = [
   { name: "Wheels", items: [
     { t: "Buckled", corner: true }, { t: "Scuffed", corner: true }, { t: "Cracked", corner: true } ]},
   { name: "Suspension & steering", items: [
-    { t: "Front anti roll bar links" }, { t: "Rear anti roll bar links" }, { t: "Front shock absorbers" },
-    { t: "Rear shock absorbers" }, { t: "Track rod ends" }, { t: "Lower arm bushes" }, { t: "Front springs" } ]},
+    { t: "Anti roll bar link", p: "Anti roll bar links", reasons: CORNERS6, drop: "Which one?" },
+    { t: "Shock absorber", p: "Shock absorbers", reasons: CORNERS6, drop: "Which one?" },
+    { t: "Track rod end", p: "Track rod ends", reasons: SIDES, drop: "Which one?" },
+    { t: "Lower arm bush", p: "Lower arm bushes", reasons: CORNERS6, drop: "Which one?" },
+    { t: "Spring", p: "Springs", reasons: CORNERS6, drop: "Which one?" },
+    { t: "Trailing arm bush", p: "Trailing arm bushes", reasons: CORNERS6, drop: "Which one?" },
+    { t: "Axle bush", p: "Axle bushes", reasons: ONE_OR_PAIR, drop: "How many?" } ]},
   { name: "Engine & service", items: [
     { t: "Service due" }, { t: "Oil and filter" }, { t: "Air filter" }, { t: "Pollen filter" },
     { t: "Spark plugs" }, { t: "Cambelt due" }, { t: "Oil leak" }, { t: "Engine light on" } ]},
@@ -314,7 +324,7 @@ function choose(i) {
     const it = catItems(state.cat)[i];
     if (!it) return;
     if (it.corner) { state.corner = it; drawPad(); $("pad").focus(); return; }
-    openEntry(it.t, it.ask || "price", it.each, it.reasons);
+    openEntry(it.t, it.ask || "price", it.each, it.reasons, it);
   }
 }
 
@@ -328,13 +338,15 @@ function typeOwn() {
   }
 }
 
-function openEntry(text, ask, each, reasons) {
+function openEntry(text, ask, each, reasons, item) {
   const r = $("itemReason");
   r.innerHTML = "";
+  state.entry = { item: item || null, reasons: reasons || null, each: each || 0 };
   if (reasons) {
-    ["Reason"].concat(reasons).forEach((x, i) => {
+    [(item && item.drop) || "Reason"].concat(reasons).forEach((x, i) => {
       const o = document.createElement("option");
-      o.value = i ? x.toLowerCase() : ""; o.textContent = i ? i + " - " + x : x;
+      const label = typeof x === "string" ? x : x.label;
+      o.value = i ? String(i) : ""; o.textContent = i ? i + " - " + label : label;
       r.appendChild(o);
     });
   }
@@ -369,15 +381,22 @@ function addLine() {
   if (!text) return;
   const extra = $("itemPrice").value.trim();
   let tail = $("itemPrice").dataset.ask === "date" ? extra : money(extra);
-  // "2 tyres" / "4 tyres": price is each, so add the total
-  const each = Number($("itemPrice").dataset.each);
+  // Reason or position from the drop-down
+  const opt = chosenOpt();
+  let full = text;
+  if (typeof opt === "string") full = text + " " + opt.toLowerCase();
+  else if (opt) {
+    const it = state.entry.item;
+    const base = opt.x2 && it && it.p && text === it.t ? it.p : text;
+    full = (opt.pre ? opt.pre + " " + base.toLowerCase() : base) + (opt.x2 ? " x2" : "");
+  }
+  // "2 tyres" / "4 tyres" / pairs: price is each, so add the total
+  const each = opt && opt.x2 ? 2 : Number($("itemPrice").dataset.each);
   const one = parseFloat(extra.replace(/[£,]/g, ""));
   if (each && tail && !isNaN(one)) {
     const total = one * each;
     tail += " each, £" + (Number.isInteger(total) ? total : total.toFixed(2)) + " total";
   }
-  const reason = $("itemReason").classList.contains("show") ? $("itemReason").value : "";
-  const full = reason ? text + " " + reason : text;
   const line = tail ? full + " " + tail : full;
   state.lines.push(line);
   if (state.edited) addToEdited(line);
@@ -449,11 +468,22 @@ $("pad").addEventListener("keydown", e => {
   else if (e.key === "0" || e.key === "Escape") { back(); e.preventDefault(); }
   else if (e.key === "Backspace") { if (state.lines.length) removeFromEdited(state.lines[state.lines.length - 1]); state.lines.pop(); update(); e.preventDefault(); }
 });
-$("itemReason").addEventListener("change", () => $("itemReason").classList.toggle("empty", !$("itemReason").value));
+function chosenOpt() {
+  const r = $("itemReason");
+  if (!r.classList.contains("show") || !state.entry || !state.entry.reasons || !r.value) return null;
+  return state.entry.reasons[Number(r.value) - 1];
+}
+function reasonChanged() {
+  const opt = chosenOpt();
+  $("itemReason").classList.toggle("empty", !$("itemReason").value);
+  if ($("itemPrice").dataset.ask !== "date")
+    $("itemPrice").placeholder = (opt && opt.x2) || (state.entry && state.entry.each) ? "£ price each" : "£ price";
+}
+$("itemReason").addEventListener("change", reasonChanged);
 // Reason drop-down: a number picks it, Enter moves on to the price
 $("itemReason").addEventListener("keydown", e => {
   const r = $("itemReason");
-  if (/^[0-9]$/.test(e.key) && Number(e.key) < r.options.length) { r.selectedIndex = Number(e.key); r.classList.toggle("empty", !r.value); $("itemPrice").focus(); e.preventDefault(); }
+  if (/^[0-9]$/.test(e.key) && Number(e.key) < r.options.length) { r.selectedIndex = Number(e.key); reasonChanged(); $("itemPrice").focus(); e.preventDefault(); }
   else if (e.key === "Enter") { $("itemPrice").focus(); e.preventDefault(); }
   else if (e.key === "Escape") { back(); e.preventDefault(); }
 });
