@@ -884,12 +884,12 @@ const PREP_DEMO = [
   ["MA17 KZE", "MG", "4A", "MG-PITCH", "MG ZS", "Black", "", "", false, "", false],
   ["BX21 LNO", "MG", "31", "MG-FENCE", "MG4", "Red", "issue-keys", "Not in key safe", false, "", false],
   ["SF70 UCM", "MG", "9", "MG-COMP", "MG5", "Blue", "checked", "Front pads + discs ordered", false, "yes", false],
-  ["PE67 RKS", "MG", "27", "MG-MAIN", "MG3", "White", "avail", "Valeted, photos done", true, "yes", true, "checked", Date.now() - 864e5],
+  ["PE67 RKS", "MG", "27", "MG-MAIN", "MG3", "White", "avail", "Valeted and photos done. Small chip on bonnet touched in. Moved to the front line.", true, "yes", true, "checked", Date.now() - 864e5],
   ["LD68 PTR", "VX", "7B", "VX-FRONT", "Vauxhall Astra", "Silver", "avail", "Wiper blades, NSF tyre", true, "yes", false],
   ["YT20 HBG", "VX", "23", "VX-COMP", "Vauxhall Corsa", "White", "issue-boxed", "Behind the transporter", false, "", false],
   ["WR66 DFJ", "VX", "18", "VX-SIDE", "Vauxhall Mokka", "Grey", "issue-car", "Not where it was left", false, "wait", false, "checked"],
   ["GN18 OYW", "VX", "15C", "VX-PITCH", "Vauxhall Grandland", "Black", "issue-battery", "Jump pack on charge", false, "", false],
-  ["CV22 XAT", "VX", "3", "VX-COMP", "Vauxhall Crossland", "Orange", "avail", "", true, "yes", true, "checked", Date.now() - 2 * 864e5]
+  ["CV22 XAT", "VX", "3", "VX-COMP", "Vauxhall Crossland", "Orange", "avail", "2 new front tyres fitted, wiper blades replaced. Key back in the key safe (VX 3).", true, "yes", true, "checked", Date.now() - 2 * 864e5]
 ];
 const LOCATIONS = [
   ["MG", [["MG-MAIN", "Main car park"], ["MG-PITCH", "Pitch"], ["MG-COMP", "Compound"], ["MG-FENCE", "Back fence"]]],
@@ -897,7 +897,7 @@ const LOCATIONS = [
 ];
 let prepRows;
 try { prepRows = JSON.parse(store.get("prep_rows") || "null"); } catch (e) { prepRows = null; }
-const PREP_DEMO_VER = "7"; // bump to reload the example cars
+const PREP_DEMO_VER = "8"; // bump to reload the example cars
 if (!Array.isArray(prepRows) || store.get("prep_demo") !== PREP_DEMO_VER) {
   prepRows = PREP_DEMO.map(r => ({ reg: r[0], keySite: r[1], keyNo: r[2], loc: r[3], car: r[4], colour: r[5], status: r[6], notes: r[7], partsHere: r[8], auth: r[9], done: r[10], stage: r[11], doneAt: r[12] || null }));
   store.set("prep_demo", PREP_DEMO_VER);
@@ -1087,7 +1087,7 @@ drawPrep();
 if (store.get("vrb_tab") === "prep") showTab(true);
 
 // When changing the app: bump APP_VERSION here AND in version.json (same folder).
-const APP_VERSION = "1.18";
+const APP_VERSION = "1.19";
 const APP_DATE = "5 Dec 2026";
 $("versionText").textContent = "Version " + APP_VERSION + " (" + APP_DATE + ")";
 // Once after an update: say so
