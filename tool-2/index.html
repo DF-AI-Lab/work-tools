@@ -199,6 +199,9 @@ const CORNERS6 = [{ label: "NSF", pre: "NSF" }, { label: "OSF", pre: "OSF" }, { 
   { label: "Front pair x2", pre: "Front", x2: true }, { label: "Rear pair x2", pre: "Rear", x2: true }];
 const SIDES = [{ label: "Left", pre: "Left" }, { label: "Right", pre: "Right" }, { label: "Pair x2", x2: true }];
 const ONE_OR_PAIR = [{ label: "Single x1" }, { label: "Pair x2", x2: true }];
+const AIRCON = ["Poor", "Regas", "Condenser", "Compressor"];
+const WIPERS = [{ label: "Front left", pre: "Front left" }, { label: "Front right", pre: "Front right" },
+  { label: "Front pair x2", pre: "Front", x2: true }, { label: "Rear", pre: "Rear" }];
 const CATEGORIES = [
   { name: "Prep & plates", items: [
     { t: "Mechanical prep" }, { t: "Plates" }, { t: "Windscreen chip" }, { t: "Bodywork damage" } ]},
@@ -223,12 +226,12 @@ const CATEGORIES = [
     { t: "Axle bush", p: "Axle bushes", reasons: ONE_OR_PAIR, drop: "How many?" } ]},
   { name: "Engine & service", items: [
     { t: "Service due" }, { t: "Oil and filter" }, { t: "Air filter" }, { t: "Pollen filter" },
-    { t: "Spark plugs" }, { t: "Cambelt due" }, { t: "Oil leak" }, { t: "Engine light on" } ]},
+    { t: "Spark plugs" }, { t: "Cambelt due" }, { t: "Oil leak" }, { t: "Engine light on" }, { t: "Brake fluid due" } ]},
   { name: "Clutch & gearbox", items: [
     { t: "Clutch very high but operates ok" }, { t: "Clutch slipping" }, { t: "Clutch replacement" }, { t: "Gearbox noise" } ]},
   { name: "Air con & electrics", items: [
-    { t: "Air con poor" }, { t: "Air con regas" }, { t: "Battery weak" }, { t: "Bulb out" },
-    { t: "Wiper blades" }, { t: "Key battery" } ]},
+    { t: "Air con", reasons: AIRCON }, { t: "Battery replace" }, { t: "Bulb out" },
+    { t: "Wiper blade", p: "Wiper blades", reasons: WIPERS, drop: "Which one?" }, { t: "Key battery" } ]},
   { name: "Service & MOT dates", items: [
     { t: "Last serviced", ask: "date" }, { t: "Mot not due till", ask: "date" }, { t: "No service history" } ]},
   { name: "Type my own", custom: true },
