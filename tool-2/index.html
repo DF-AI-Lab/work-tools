@@ -139,6 +139,13 @@ body.prep #tabPrep { display: block; }
 .ptable .p-reg { font-weight: bold; letter-spacing: 1px; text-transform: uppercase; }
 .ptable .p-key { text-align: center; }
 .ptable select { font-weight: bold; cursor: pointer; }
+.ptable td select[data-f="status"], .ptable td select[data-f="auth"] { font-size: 13px; padding: 6px 4px; }
+.ptable th { font-size: 12px; }
+.ptable td.car input, .ptable td.car select.p-loc { font-size: 14px; }
+.ptable .p-loc { font-size: 13px; }
+.ptable td select[data-f="status"], .ptable td select[data-f="auth"], .ptable .keybox select, .ptable select.p-loc { appearance: none; -webkit-appearance: none; }
+.ptable td select[data-f="status"], .ptable td select[data-f="auth"] { text-align: center; text-align-last: center; font-size: 12.5px; padding: 7px 2px; }
+.ptable td .keybox select { width: 42px; text-align: center; text-align-last: center; padding: 6px 0; }
 .ptable tr { box-shadow: inset 6px 0 0 #d8dee8; }
 .ptable tr.st-checked { box-shadow: inset 6px 0 0 #1f9d55; }
 .ptable tr.st-issue { box-shadow: inset 6px 0 0 #d93025; }
@@ -147,8 +154,8 @@ select.st-issue { background: #d93025; color: #fff; border-color: #d93025; }
 select.au-wait { background: #f5b301; color: #1d2430; border-color: #f5b301; }
 select option { background: #fff; color: #1d2430; }
 .ptable { table-layout: fixed; }
-.w-reg { width: 115px; } .w-key { width: 122px; } .w-loc { width: 165px; } .w-car { width: 150px; } .w-col { width: 85px; }
-.col-st { width: 150px; } .w-ph { width: 78px; text-align: center; } .col-au { width: 195px; } .w-rep { width: 92px; } .w-done { width: 60px; text-align: center; }
+.w-reg { width: 115px; } .w-key { width: 112px; } .w-loc { width: 150px; } .w-car { width: 150px; } .w-col { width: 85px; }
+.col-st { width: 112px; } .w-ph { width: 62px; text-align: center; } .col-au { width: 100px; } .w-rep { width: 92px; } .w-done { width: 60px; text-align: center; }
 .keybox { display: flex; gap: 4px; }
 .ptable .keybox select { width: 56px; padding: 6px 2px; font-size: 14px; flex: none; }
 .ptable select.k-mg { background: #8b1e2d; color: #fff; border-color: #8b1e2d; }
@@ -238,7 +245,7 @@ select.st-parts { background: #7b3fe4; color: #fff; border-color: #7b3fe4; }
   <table class="ptable">
     <thead><tr>
       <th class="car-h w-reg">Reg</th><th class="car-h w-key">Key</th><th class="car-h w-loc">Last seen</th><th class="car-h w-car">Car</th><th class="car-h last w-col">Colour</th>
-      <th class="col-st">Prep status</th><th>Notes</th><th class="w-ph">Parts here</th><th class="col-au">Authorised</th><th class="w-rep">Report</th><th class="w-done">Done</th>
+      <th class="col-st">Prep status</th><th>Notes</th><th class="w-ph">Parts</th><th class="col-au">Authorised</th><th class="w-rep">Report</th><th class="w-done">Done</th>
     </tr></thead>
     <tbody id="prepBody"></tbody>
   </table>
@@ -856,8 +863,8 @@ try { prepRows = JSON.parse(store.get("prep_rows") || "null"); } catch (e) { pre
 if (!Array.isArray(prepRows) || (prepRows[0] && !("keySite" in prepRows[0])))
   prepRows = PREP_DEMO.map(r => ({ reg: r[0], keySite: r[1], keyNo: r[2], loc: r[3], car: r[4], colour: r[5], status: "", notes: "", partsHere: false, auth: "", done: false }));
 const savePrep = () => store.set("prep_rows", JSON.stringify(prepRows));
-const STATUS_OPTS = [["", "— pick —"], ["checked", "Checked"], ["parts", "Awaiting parts"], ["issue", "Issue"]];
-const AUTH_OPTS = [["", "— pick —"], ["wait", "Waiting authorisation"], ["yes", "Authorised"]];
+const STATUS_OPTS = [["", "Start of prep"], ["checked", "Checked"], ["parts", "Awaiting parts"], ["issue", "Issue"]];
+const AUTH_OPTS = [["", "—"], ["wait", "Waiting auth"], ["yes", "Authorised"]];
 const escH = v => String(v).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 function prepSelect(opts, val, field) {
   return `<select data-f="${field}">` + opts.map(([v, t]) => `<option value="${v}"${v === val ? " selected" : ""}>${t}</option>`).join("") + "</select>";
@@ -944,7 +951,7 @@ drawPrep();
 if (store.get("vrb_tab") === "prep") showTab(true);
 
 // When changing the app: bump APP_VERSION here AND in version.json (same folder).
-const APP_VERSION = "1.8";
+const APP_VERSION = "1.9";
 const APP_DATE = "5 Dec 2026";
 $("versionText").textContent = "Version " + APP_VERSION + " (" + APP_DATE + ")";
 // Once after an update: say so
