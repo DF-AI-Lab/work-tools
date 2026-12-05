@@ -233,7 +233,7 @@ body.adding #addShade, body.adding #addBox { display: block; }
 #notesPop b { display: block; font-size: 12px; color: #9be0b8; margin-bottom: 4px; }
 #notesPop::after { content: ""; position: absolute; left: 24px; bottom: -7px; border: 7px solid transparent; border-bottom: 0; border-top-color: #1d2430; }
 .has-notes { font-weight: normal; font-size: 11px; background: #fff; color: #5b6575; border: 1px solid #c9d0db; border-radius: 4px; padding: 1px 6px; margin-left: 6px; }
-.ptable tr.row-done td, .ptable tr.row-done td.car { background: #eef8f1; }
+.ptable tr.row-done td, .ptable tr.row-done td.car { background: #d3efdc; }
 .ptable span.ph { cursor: default; }
 .ph.need { background: #f5b301; border-color: #f5b301; color: #1d2430; font-weight: bold; }
 .ph.on { background: #1f9d55; border-color: #1f9d55; color: #fff; }
@@ -261,8 +261,8 @@ body.adding #addShade, body.adding #addBox { display: block; }
 .ptable tr.s-mg td { background: #8b1e2d; }
 .ptable tr.s-vx td { background: #1f5ad4; }
 .ptable tr.g-gap td { background: #f2f4f7; height: 16px; padding: 0; border: none; }
-.ptable tr.row-issue td, .ptable tr.row-issue td.car { background: #fdf0ef; }
-.ptable tr.row-ready td, .ptable tr.row-ready td.car { background: #e6f6ec; }
+.ptable tr.row-issue td, .ptable tr.row-issue td.car { background: #fad4d0; }
+.ptable tr.row-ready td, .ptable tr.row-ready td.car { background: #c6ecd4; }
 .ptable tr.row-ready { box-shadow: inset 6px 0 0 #1f9d55; }
 .ptable tr.g-empty td { font-size: 13px; color: #8a94a6; padding: 8px 12px; }
 .ptable tr.g-head, .ptable tr.g-site, .ptable tr.g-empty, .ptable tr.g-gap { box-shadow: none; }
@@ -1308,7 +1308,7 @@ drawPrep();
 if (store.get("vrb_tab") === "prep") showTab(true);
 
 // When changing the app: bump APP_VERSION here AND in version.json (same folder).
-const APP_VERSION = "1.23";
+const APP_VERSION = "1.24";
 const APP_DATE = "5 Dec 2026";
 $("versionText").textContent = "Version " + APP_VERSION + " (" + APP_DATE + ")";
 // Once after an update: say so
